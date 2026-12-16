@@ -130,7 +130,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   <div id="hud">
     <div><div class="lab" id="roundLab">Round 1</div><div class="num" id="score">0</div></div>
     <div id="clock"><div class="lab">Seconds</div><div class="num" id="time">60</div></div>
-    <div id="right"><div><div class="lab">Against</div><div class="b" id="rival">The Dog</div></div><button id="mute" type="button">Sound on</button></div>
+    <div id="right"><div><div class="lab">Against</div><div class="b" id="rival">Casper</div></div><button id="mute" type="button">Sound on</button></div>
   </div>
   <div id="bar" role="img" aria-label="Share of the board held by each side"><i id="barP"></i><i id="barN"></i><i id="barR"></i></div>
   <div id="stage"><canvas id="board"></canvas><div class="msg" id="msg1" role="status"></div><div class="msg" id="msg2"></div></div>
@@ -151,6 +151,8 @@ const ROUND_SECONDS = 60;
 const SLOWEST = 4, FASTEST = 14; // generations of Life per second at the start and end of a round
 const MAX_BULBS = 20, START_BULBS = 10, BULBS_PER_SECOND = 1.6;
 const FINALE_SECONDS = 10;       // bulbs refill twice as fast at the end
+const MARK_EVERY = 9;            // seconds between marks, for anyone who judges
+const TIDY_EVERY = 12;           // seconds between tidy-ups, for anyone who tidies
 const BAUBLE_EVERY = 6, MAX_BAUBLES = 3, SPLASH = 4, STEAL_POINTS = 2, TRAP_POINTS = 20;
 const SHIELD = 2;                // squares protected on every side of a present
 const TRIP = 2, SNUFF = 4;       // how close an enemy bulb sets off a blinker, and how far it snuffs them out
@@ -163,16 +165,31 @@ const BLINKER =   { key: "blinker",   cost: 3,  reach: 1, a: "a blinker",   does
 const PRESENT =   { key: "present",   cost: 3,  reach: 2, a: "a present",   does: "Presents stop the ground around them being stolen.", cells: [[0,0],[1,0],[0,1],[1,1]] };      // the block
 const SLEIGH =    { key: "sleigh",    cost: 7,  reach: 1, a: "a sleigh",    does: "Sleighs fly straight ahead, twice as fast as elves.", cells: [[1,-1],[1,2],[0,-2],[-1,-2],[-1,2],[-2,-2],[-2,-1],[-2,0],[-2,1]] };   // the lightweight spaceship
 const SNOWFLAKE = { key: "snowflake", cost: 18, reach: 0, a: "a snowflake", does: "Snowflakes are huge and keep on pulsing.", cells: [] };     // the pulsar
+const SPROUT =    { key: "sprout",    cost: 9,  reach: 1, a: "a sprout",    does: "Sprouts start small, then get completely out of hand.", cells: [[-2,-1],[0,0],[-3,1],[-2,1],[1,1],[2,1],[3,1]] };   // the acorn
 for (const a of [-4, -3, -2, 2, 3, 4]) for (const b of [-6, -1, 1, 6]) SNOWFLAKE.cells.push([a, b], [b, a]);
 
 // Swap these for real relatives! toy = what a tap drops in that level, for both sides. rate = bulbs per second.
 // likes = how keen each is on [elves, the toy]. skill = how often they aim properly (0 to 1).
+// Optional: follows = sends elves to wherever you last played. splash = what pops up when they burst a bauble.
+// scatters = leaves presents all over the place, not just at the front. broken = what pops up when one gets smashed.
+// neat = sends toys in an orderly row, left to right. tidies = sweeps your lights off their side now and then, saying this.
+// judges = gives you marks out of 10 as you play. beaten = the headline when you win.
+// bonus = kept secret until you get there. allToys = uses everybody's toys. dozes = nods off, and says this on waking.
+// predicts = works out where your last elf is going and traps it. snuff = what pops up when one of their blinkers gets you. wins = the headline when they beat you.
 const RIVALS = [
-  { name: "The Dog",       toy: UNCLE,     says: "Has no plan. Mostly here for the pigs in blankets.", rate: 1.1, skill: 0.1, likes: [3, 1] },
-  { name: "Little Cousin", toy: BLINKER,   says: "Full of selection box. Sends elves, endlessly.",     rate: 1.3, skill: 0.5, likes: [6, 1] },
-  { name: "Grandma",       toy: PRESENT,   says: "Was here first and is not moving.",                  rate: 1.5, skill: 0.7, likes: [1, 1] },
-  { name: "Uncle",         toy: SLEIGH,    says: "Three sherries in. Should not be driving.",          rate: 1.7, skill: 0.8, likes: [1, 2] },
-  { name: "The In-Laws",   toy: SNOWFLAKE, says: "Organised. Laminated a plan in October.",            rate: 1.8, skill: 1.0, likes: [2, 1] },
+  { name: "Casper",        toy: UNCLE,     says: "Follows you about, trying to lick you to death.",    rate: 1.1, skill: 0.1, likes: [3, 1],
+    follows: true, splash: "Slurp!", wins: "Casper licked you to death!" },
+  { name: "Thomas",        toy: BLINKER,   says: "Super smart. Already three moves ahead of you.",     rate: 1.4, skill: 1.0, likes: [1, 2],
+    predicts: true, snuff: "Saw that coming!", wins: "Thomas had it all planned!" },
+  { name: "Mum",           toy: PRESENT,   says: "Leaves hand-crafted presents everywhere. Mind your step!", rate: 1.5, skill: 1.0, likes: [1, 2],
+    scatters: true, broken: "I made that!", wins: "You tripped over Mum's presents!" },
+  { name: "Connie",        toy: SLEIGH,    says: "Likes everything neat and tidy. Your lights are neither.", rate: 1.4, skill: 0.8, likes: [1, 2],
+    neat: true, tidies: "That's better!", wins: "Connie tidied you away!" },
+  { name: "Felicity",      toy: SNOWFLAKE, says: "The judge. This whole competition was her idea.",    rate: 1.95, skill: 1.0, likes: [2, 1],
+    judges: true, wins: "The judge has decided. You lose!", beaten: "You beat the judge!" },
+  // The secret one. Only people who beat the judge find out about this.
+  { name: "Dad",           toy: SPROUT,    says: "Has every toy in the box, but has just had a very big dinner.", rate: 1.6, skill: 0.9, likes: [1, 2],
+    bonus: true, allToys: true, dozes: "I wasn't asleep!", wins: "Dad won that half asleep!", beaten: "Dad was just resting his eyes!" },
 ];
 const RANKS = [
   [0, "Blown Fuse"], [800, "One Dead Bulb"], [2500, "Tangled in the Loft"], [5000, "Tasteful Porch"],
@@ -193,6 +210,7 @@ class Game {
     this.round = round;
     this.rival = rival;
     this.bulb = new Uint8Array(W * H);   // who owns the live bulb here, 0 = unlit
+    this.before = this.bulb;             // the same, one generation ago
     this.land = new Uint8Array(W * H);   // who owns the ground here
     this.baubles = [];
     this.events = [];                    // things the screen and speakers should react to
@@ -200,6 +218,13 @@ class Game {
     this.next = [null, null, null];      // which pattern each computer player is saving up for
     this.gadgets = [];                   // working presents (shields) and blinkers (traps)
     this.shield = new Uint8Array(W * H); // whose presents protect this square
+    this.column = 2;                     // where the next toy goes, for anyone neat
+    this.tidyClock = 0;
+    this.markClock = 0;
+    this.asleep = false;
+    this.snoreClock = 0;
+    this.gens = 0;                       // generations of Life so far
+    this.lastDrop = null;                // where gold last played, for anyone who follows you about
     this.hung = 0;                       // baubles so far this round
     this.time = ROUND_SECONDS;
     this.genClock = 0;
@@ -242,15 +267,26 @@ class Game {
     if (p === PRESENT && cells.length === 4) this.gadgets.push({ kind: PRESENT, who, x: Math.min(...cells.map(c => c[0])) === 0 && cells.some(c => c[0] === W - 1) ? W - 1 : Math.min(...cells.map(c => c[0])), y: Math.min(...cells.map(c => c[1])) });
     if (p === BLINKER) this.gadgets.push({ kind: BLINKER, who, x, y });
     this.checkGadgets();
+    if (who === GOLD) this.lastDrop = { x, y, p, dir: dir || this.facing(x, who), gens: this.gens };
     this.events.push({ type: "drop", who, p });
     return "ok";
   }
   // Presents work until a bulb is knocked out. Blinkers go off once, when an enemy bulb comes close.
   checkGadgets() {
     const lit = (x, y, who) => this.bulb[y * W + this.wrap(x)] === who;
-    this.gadgets = this.gadgets.filter(g => g.kind === PRESENT
-      ? lit(g.x, g.y, g.who) && lit(g.x + 1, g.y, g.who) && lit(g.x, g.y + 1, g.who) && lit(g.x + 1, g.y + 1, g.who)
-      : lit(g.x, g.y, g.who));
+    this.gadgets = this.gadgets.filter(g => {
+      if (g.kind === BLINKER) return lit(g.x, g.y, g.who);
+      const whole = lit(g.x, g.y, g.who) && lit(g.x + 1, g.y, g.who) && lit(g.x, g.y + 1, g.who) && lit(g.x + 1, g.y + 1, g.who);
+      if (!whole) {
+        let byFoe = false;               // were any enemy lights near it, just now or a moment ago?
+        for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 3; dx++) {
+          const i = (g.y + dy) * W + this.wrap(g.x + dx);
+          if (this.bulb[i] === 3 - g.who || this.before[i] === 3 - g.who) byFoe = true;
+        }
+        this.events.push({ type: "broken", who: g.who, byFoe, x: g.x, y: g.y });
+      }
+      return whole;
+    });
     this.gadgets = this.gadgets.filter(g => g.kind === PRESENT || !this.spring(g));
     this.shield.fill(0);
     for (const g of this.gadgets) {
@@ -296,7 +332,9 @@ class Game {
         if (this.claim(x, y, then[i])) this.points[then[i]] += STEAL_POINTS * this.round;
       }
     }
+    this.before = now;
     this.bulb = then;
+    this.gens++;
     this.checkGadgets();
     this.baubles = this.baubles.filter(b => !this.tryBauble(b));
   }
@@ -330,6 +368,17 @@ class Game {
     }
     return spots.length ? spots[Math.floor(Math.random() * spots.length)] : null;
   }
+  // On the path of gold's last elf, a little ahead of where it has got to. Null if it can't be caught.
+  pathSpot(who) {
+    const e = this.lastDrop;
+    if (!e || e.p !== ELF) return null;
+    const gone = Math.floor((this.gens - e.gens) / 4);        // elves move one square every 4 generations
+    for (let n = gone + 5; n < H; n++) {
+      const x = this.wrap(e.x + e.dir.h * n + W * 2), y = e.y + e.dir.v * n;
+      if (this.canDrop(x, y, who)) return { x, y };
+    }
+    return null;
+  }
   // In the way of an enemy bulb, preferring ones already over our ground. Null if there's nowhere.
   trapSpot(who) {
     const foe = 3 - who, back = who === GOLD ? 4 : -4, all = [], close = [];
@@ -339,31 +388,56 @@ class Game {
     const t = from[Math.floor(Math.random() * from.length)], x = t % W, y = Math.floor(t / W) + back;
     return this.canDrop(x, y, who) ? { x, y } : null;
   }
-  // The best of a few random spots: lots of unprotected ground, near the front.
-  shieldSpot(who) {
+  // Somewhere unprotected for a present: the nearest to the front of a few random spots, or just anywhere.
+  shieldSpot(who, anywhere) {
     let best = null, value = 0;
     for (let n = 0; n < 12; n++) {
       const x = Math.floor(Math.random() * W), y = 3 + Math.floor(Math.random() * (H - 7));
-      if (!this.canDrop(x, y, who) || this.shield[y * W + x]) continue;
+      if (!this.canDrop(x, y, who) || this.cellsFor(PRESENT, x, y, who).some(([a, b]) => this.shield[b * W + a])) continue;
+      if (anywhere) return { x, y };
       const v = who === GOLD ? H - y : y;
       if (v > value) { value = v; best = { x, y }; }
     }
     return best;
   }
+  // Sweeps away the biggest mess of gold lights on the blue half, if there is one.
+  tidyUp() {
+    let most = 2, at = null;
+    for (let y = 0; y < H / 2; y++) for (let x = 0; x < W; x++) {
+      let n = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (y + dy >= 0 && this.bulb[(y + dy) * W + this.wrap(x + dx)] === GOLD) n++;
+      if (n > most) { most = n; at = { x, y }; }
+    }
+    if (!at) return false;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const i = (at.y + dy) * W + this.wrap(at.x + dx);
+      if (this.bulb[i] === GOLD) this.bulb[i] = 0;
+    }
+    this.events.push({ type: "tidy", who: ICE, x: at.x, y: at.y });
+    return true;
+  }
   // A computer player: picks something it fancies, saves up, then drops it.
   think(who, style) {
-    if (!this.next[who]) this.next[who] = { k: Math.random() * (style.likes[0] + style.likes[1]) < style.likes[0] ? ELF : this.rival.toy, spare: Math.random() * 2 };
+    if (!this.next[who]) this.next[who] = { k: Math.random() * (style.likes[0] + style.likes[1]) < style.likes[0] ? ELF : style.allToys ? RIVALS[Math.floor(Math.random() * RIVALS.length)].toy : this.rival.toy, spare: Math.random() * 2 };
     const { k, spare } = this.next[who];
     if (this.supply[who] < k.cost + spare) return;
     this.next[who] = null;
     const clever = Math.random() < style.skill, x = Math.floor(Math.random() * W), mine = [];
     let spot = null;
-    if (clever && k === ELF) {
+    if (style.follows && k === ELF && this.lastDrop) spot = this.launchAt(this.lastDrop.x, this.lastDrop.y, who);
+    else if (clever && k === ELF) {
       const b = this.baubles[Math.floor(Math.random() * this.baubles.length)];
       spot = b ? this.launchAt(b.x, b.y, who) : this.launchAt(x, who === GOLD ? 8 : H - 9, who);
     }
-    if (clever && k === BLINKER) spot = this.trapSpot(who);
-    if (clever && k === PRESENT) spot = this.shieldSpot(who);
+    if (clever && k === BLINKER) spot = (style.predicts && this.pathSpot(who)) || this.trapSpot(who);
+    if (style.neat && k !== ELF) {
+      spot = { x: this.column, y: this.canDrop(this.column, 6, who) ? 6 : HOME - 1 };
+      this.column = (this.column + 4) % W;
+    }
+    if (clever && k === PRESENT) {
+      spot = this.shieldSpot(who, style.scatters);
+      if (!spot) { this.next[who] = { k: ELF, spare: 0 }; return; }   // no room without squashing one, so send an elf instead
+    }
     if (!spot) {
       for (let y = 1; y < H - 1; y++) if (this.canDrop(x, y, who)) mine.push(y);   // home rows mean there is always some
       if (who === GOLD) mine.reverse();  // now the front line is last
@@ -372,14 +446,34 @@ class Game {
     }
     this.drop(k, spot.x, spot.y, who, spot.dir);
   }
+  // Ten seconds awake, ten asleep, but always awake for the last twenty. Bulbs pile up during a nap.
+  doze(dt) {
+    const gone = ROUND_SECONDS - this.time, was = this.asleep;
+    this.asleep = this.time > 20 && gone % 20 >= 10;
+    if (was && !this.asleep) this.events.push({ type: "wake", who: ICE, x: W / 2, y: 6 });
+    this.snoreClock = this.asleep ? this.snoreClock - dt : 0;
+    if (this.asleep && this.snoreClock <= 0) {
+      this.snoreClock = 2;
+      this.events.push({ type: "snore", who: ICE, x: W / 2, y: 6 });
+    }
+  }
   speed() { return SLOWEST + (FASTEST - SLOWEST) * (1 - this.time / ROUND_SECONDS); }   // builds steadily
   // autopilot: a style for the gold side, used by the title screen and for balance testing
   tick(dt, autopilot) {
     this.time = Math.max(0, this.time - dt);
     this.supply[GOLD] = Math.min(MAX_BULBS, this.supply[GOLD] + this.income(GOLD) * dt);
     this.supply[ICE] = Math.min(MAX_BULBS, this.supply[ICE] + this.income(ICE) * dt);
-    if (!this.rival.human) this.think(ICE, this.rival);
+    if (this.rival.dozes) this.doze(dt);
+    if (!this.rival.human && !this.asleep) this.think(ICE, this.rival);
     if (autopilot) this.think(GOLD, autopilot);
+    this.tidyClock += dt;
+    if (this.rival.tidies && this.tidyClock >= TIDY_EVERY && this.tidyUp()) this.tidyClock = 0;
+    this.markClock += dt;
+    if (this.rival.judges && this.markClock >= MARK_EVERY) {
+      this.markClock = 0;
+      const { gold, ice } = this.count();
+      this.events.push({ type: "mark", who: ICE, x: W / 2, y: 6, mark: Math.min(9, Math.round(gold / (gold + ice) * 10)) });   // nobody gets a 10
+    }
     this.baubleClock += dt;
     if (this.baubleClock >= BAUBLE_EVERY && this.baubles.length < MAX_BAUBLES) {
       this.baubleClock = 0;
@@ -413,7 +507,7 @@ function bell(freq, when = 0, vol = 0.12) {
   }
 }
 const tune = (notes, gap = 0.11) => notes.forEach((n, i) => bell(n, i * gap));
-const DROP_NOTES = { elf: [784, 988], uncle: [330, 277, 392, 233], blinker: [1175], present: [392, 494], sleigh: [659, 784, 988, 1319], snowflake: [523, 659, 784, 988, 1175] };
+const DROP_NOTES = { elf: [784, 988], uncle: [330, 277, 392, 233], blinker: [1175], present: [392, 494], sprout: [233, 220, 208, 196], sleigh: [659, 784, 988, 1319], snowflake: [523, 659, 784, 988, 1175] };
 
 /* ===== SCREEN =========================================================== */
 const $ = id => document.getElementById(id);
@@ -506,14 +600,16 @@ function draw(dt) {
     }
     for (const [x, y] of game.cellsFor(p, a.x, a.y, a.who, a.dir)) ctx.strokeRect(x * cell + 2, y * cell + 2, cell - 3, cell - 3);
   }
-  ctx.textAlign = "center"; ctx.font = `900 ${cell * 1.4}px "Nunito Sans", sans-serif`;
+  ctx.textAlign = "center"; ctx.font = `900 ${cell * 1.8}px "Nunito Sans", sans-serif`;
   pops = pops.filter(p => (p.age += dt) < 1);
   for (const p of pops) {
     const flip = mode === "versus" && p.who === ICE ? -1 : 1;   // facing whoever earned it
     ctx.save();
-    ctx.globalAlpha = 1 - p.age; ctx.fillStyle = p.who === GOLD ? "#fff" : "#62c8ff";
-    ctx.translate(Math.max(3, Math.min(W - 3, p.x)) * cell, (p.y - p.age * 2.5 * flip) * cell); ctx.scale(flip, flip);
-    ctx.fillText(p.text, 0, 0);
+    ctx.globalAlpha = Math.min(1, 2 - p.age * 2); ctx.fillStyle = p.who === GOLD ? "#ffc247" : "#c9ecff";
+    ctx.strokeStyle = "#0b1422"; ctx.lineWidth = cell * .5; ctx.lineJoin = "round";
+    const half = ctx.measureText(p.text).width / 2 + cell * .5;   // keeps long words on the board
+    ctx.translate(Math.max(half, Math.min(canvas.width - half, (p.x + .5) * cell)), (p.y - Math.max(0, p.age) * 2.5 * flip) * cell); ctx.scale(flip, flip);
+    ctx.strokeText(p.text, 0, 0); ctx.fillText(p.text, 0, 0);
     ctx.restore();
   }
   if (mode === "versus" && countdown > 0) {
@@ -741,7 +837,7 @@ function chooseToy() {
     <p>Lay the screen flat and sit at opposite ends. <span class="g">Gold</span> starts at the bottom, <span class="b">blue</span> at the top.</p>
     <p>You both swipe for elves. What should a tap drop?</p><div id="toys"></div>`, "Back", title);
   $("go").className = "second";
-  for (const { toy } of RIVALS) {
+  for (const { toy } of RIVALS.filter(r => !r.bonus)) {   // don't give the secret away
     const b = document.createElement("button");
     b.type = "button"; b.id = "toy-" + toy.key;
     const t = document.createElement("span"); t.textContent = toy.does;
@@ -801,8 +897,8 @@ function title() {
       <li><b>Swipe</b> to send an elf marching.</li>
       <li><b>Tap</b> to drop an exploding uncle. You get a new toy every level.</li>
       <li><b>Baubles</b> burst when your lights touch them, and splash the ground your colour.</li>
-      <li>The lights get faster and faster.</li>
     </ul>
+    <p>First up: <span class="b">${RIVALS[0].name}</span>. ${RIVALS[0].says}</p>
     <p class="dim">${OFFICIAL
       ? table.length ? `Score to beat: ${table[0].score.toLocaleString("en-GB")} by ${table[0].name}` : "The high score table is empty. Be the first."
       : `Practice mode. ${best ? `Your best is ${best.toLocaleString("en-GB")}. ` : ""}The high score table lives on the iPad.`}</p>`,
@@ -827,14 +923,14 @@ function endRound() {
     tune([523, 659, 784, 1047]);
     round++;
     const next = rivalFor(round);
-    card(`<h1>You beat ${game.rival.name}!</h1>${sum}<div class="big">${total.toLocaleString("en-GB")}</div>
-      <p>Next: <span class="b">${next.name}</span>. ${next.says}</p><div id="toy"><p><b>Tap now drops ${next.toy.a}.</b> ${next.toy.does}</p></div><p class="dim">Points are worth ${round} times as much in round ${round}.</p>`,
+    card(`<h1>${game.rival.beaten || `You beat ${game.rival.name}!`}</h1>${sum}<div class="big">${total.toLocaleString("en-GB")}</div>
+      <p>${next.bonus ? "<b>But wait... a secret bonus level!</b><br>It's" : "Next:"} <span class="b">${next.name}</span>. ${next.says}</p><div id="toy"><p><b>Tap now drops ${next.toy.a}.</b> ${next.toy.does}</p></div><p class="dim">Points are worth ${round} times as much in round ${round}.</p>`,
       `Face ${next.name}`, startRound);
     $("toy").prepend(toyPicture(next.toy));
   } else {
     tune([392, 330, 262, 196], 0.18);
     const rank = RANKS.filter(r => total >= r[0]).pop()[1], score = total, lostTo = game.rival.name, onTable = makesTheTable(score);
-    card(`<h1>${lostTo} wins</h1>${sum}<div class="big">${score.toLocaleString("en-GB")}</div>
+    card(`<h1>${game.rival.wins || `${lostTo} wins`}</h1>${sum}<div class="big">${score.toLocaleString("en-GB")}</div>
       <p>Your rank: <b>${rank}</b></p><p class="dim">${OFFICIAL
         ? onTable ? "That's a high score!" : `You needed more than ${table[table.length - 1].score.toLocaleString("en-GB")} to make the table.`
         : `${isBest ? "Your best practice yet!" : `Your practice best is ${best.toLocaleString("en-GB")}.`} Now do it on the iPad, where it counts.`}</p>`,
@@ -864,9 +960,14 @@ function frame(now) {
     if (!playing()) continue;
     if (e.type === "drop" && (e.who === GOLD || mode === "versus")) tune(DROP_NOTES[e.p.key], 0.07);
     if (e.type === "hung" && (round === 1 || mode === "versus")) say(mode === "versus" ? "Race you to the bauble!" : "Send an elf into the bauble!");
-    if (e.type === "trap") { pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: "Snuffed!" }); tune(e.who === GOLD ? [1568, 1175] : [294, 220], 0.05); }
+    if (e.type === "broken" && e.byFoe && e.who === ICE && game.rival.broken) { pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: game.rival.broken }); tune([330, 262], 0.08); }
+    if (e.type === "tidy") { pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: game.rival.tidies }); tune([988, 1319], 0.06); }
+    if (e.type === "mark") { pops.push({ x: e.x, y: e.y, who: e.who, age: -0.6, text: `${e.mark} out of 10${e.mark >= 9 ? "!" : e.mark <= 3 ? ". Oh dear." : ""}` }); tune(e.mark >= 5 ? [784, 988] : [392, 311], 0.12); }
+    if (e.type === "snore") { pops.push({ x: e.x, y: e.y, who: e.who, age: -0.5, text: "Zzzzz..." }); tune([98, 87], 0.35); }
+    if (e.type === "wake") { pops.push({ x: e.x, y: e.y, who: e.who, age: -0.8, text: game.rival.dozes }); tune([392, 587, 784], 0.07); }
+    if (e.type === "trap") { pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: (e.who === ICE && game.rival.snuff) || "Snuffed!" }); tune(e.who === GOLD ? [1568, 1175] : [294, 220], 0.05); }
     if (e.type === "bauble") {
-      pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: "Splash!" });
+      pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: (e.who === ICE && game.rival.splash) || "Splash!" });
       bursts.push({ x: e.x, y: e.y, who: e.who, age: 0 });
       tune(e.who === GOLD ? [1047, 1319, 1568] : [440, 349], 0.06);
     }
