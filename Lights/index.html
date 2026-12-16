@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <title>Fairy Lights War</title>
 <meta name="claude:search" content="A one-minute Christmas arcade strategy game for phones and tablets. Swipe to send marching elves and tap to drop a different special shape each level, made of fairy lights that live and die by the rules of Conway's Game of Life, and cover more of the board than your rival. Beat each rival to face a tougher one and chase a high score, or lay a tablet flat for two players at opposite ends. Dark night-time board with glowing gold and blue bulbs.">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fairy Lights">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#101b2d">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito+Sans:wght@400;700;900&display=swap">
 <style>
 /* One screen: score strip, tug-of-war bar, board, reminder of the two moves. Night only, because lights need the dark.
@@ -77,7 +83,19 @@ body {
 .side { text-align: center; display: grid; gap: 6px; padding: 8px 0; }
 #card button.second { background: var(--night); color: var(--text); border: 1px solid var(--line); }
 #tiny { width: 120px; height: 120px; border-radius: 8px; flex: none; }
-#card a { color: var(--gold); font-weight: 900; font-size: 17px; }
+#life { width: min(100%, 44vh); aspect-ratio: 1; align-self: center; border-radius: 10px; touch-action: none; }
+#lifeSays { min-height: 2.8em; }
+#lifeKeys { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+#card #lifeKeys button { padding: 12px 4px; font-size: 16px; }
+#card #lifeKeys button + button { background: var(--night); color: var(--text); border: 1px solid var(--line); }
+#shapes { display: grid; grid-template-columns: repeat(5, 1fr) 1.4fr; gap: 5px; }
+#card #shapes button { display: grid; justify-items: center; gap: 3px; padding: 6px 0; background: var(--night); color: var(--muted); border: 1px solid var(--line); font: 700 11px var(--body); min-width: 0; }
+#shapes canvas { width: 26px; height: 26px; }
+button { touch-action: manipulation; }
+#party { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+.who { display: flex; gap: 14px; align-items: center; }
+.face { width: 88px; height: 88px; flex: none; border-radius: 12px; background: var(--night); }
+.face.big { width: 120px; height: 120px; }
 #slots { display: flex; justify-content: center; gap: 10px; }
 #slots span { width: 62px; height: 70px; border-radius: 10px; background: var(--night); border: 2px solid var(--line); display: grid; place-items: center; font: 400 38px/1 var(--display); color: var(--gold); }
 #slots span.now { border-color: var(--gold); }
@@ -94,6 +112,11 @@ body {
 #scores .me td { color: var(--gold); }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 @media (min-width: 700px) and (min-height: 600px) {
+  #card.wide { max-width: 600px; }
+  #life { width: min(100%, 54vh); }
+  #lifeSays { min-height: 0; }
+  #card #shapes button { font-size: 14px; }
+  #shapes canvas { width: 40px; height: 40px; }
   #hud .num { font-size: 32px; }
   #hud .lab, #supply, #rival { font-size: 16px; }
   #moves { font-size: 18px; }
@@ -122,6 +145,14 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #card .dim { color: var(--muted); font-size: 14px; }
 #card button { background: var(--gold); color: #241a04; border: 0; border-radius: 10px; padding: 14px; font: 900 18px var(--body); }
 .g { color: var(--gold); font-weight: 900; } .b { color: var(--ice); font-weight: 900; }
+@media (max-height: 700px) {            /* phones, where Safari's own bars take up room */
+  #overlay { padding: 8px 16px; }
+  #card { padding: 14px 18px; gap: 9px; }
+  #card p, #card li { font-size: 15px; line-height: 1.35; }
+  #card > button { padding: 11px; }
+  .who .face { width: 72px; height: 72px; }
+  .face.big { width: 100px; height: 100px; }
+}
 </style>
 </head>
 <body>
@@ -139,6 +170,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   <div class="end" id="end1"></div>
 </div>
 <!-- Only seen where scripts don't run, such as an iPhone file preview. The game replaces it straight away. -->
+<canvas id="party"></canvas>
 <div id="overlay"><div id="card"><h1>Nearly there!</h1><p>This is only a preview, so the lights can't switch on. Open the game's web link in Safari to play.</p></div></div>
 
 <script>
@@ -168,28 +200,30 @@ const SNOWFLAKE = { key: "snowflake", cost: 18, reach: 0, a: "a snowflake", does
 const SPROUT =    { key: "sprout",    cost: 9,  reach: 1, a: "a sprout",    does: "Sprouts start small, then get completely out of hand.", cells: [[-2,-1],[0,0],[-3,1],[-2,1],[1,1],[2,1],[3,1]] };   // the acorn
 for (const a of [-4, -3, -2, 2, 3, 4]) for (const b of [-6, -1, 1, 6]) SNOWFLAKE.cells.push([a, b], [b, a]);
 
-// Swap these for real relatives! toy = what a tap drops in that level, for both sides. rate = bulbs per second.
+// The family, in the order you meet them. toy = what a tap drops in that level, for both sides. rate = bulbs per second.
 // likes = how keen each is on [elves, the toy]. skill = how often they aim properly (0 to 1).
 // Optional: follows = sends elves to wherever you last played. splash = what pops up when they burst a bauble.
 // scatters = leaves presents all over the place, not just at the front. broken = what pops up when one gets smashed.
 // neat = sends toys in an orderly row, left to right. tidies = sweeps your lights off their side now and then, saying this.
 // judges = gives you marks out of 10 as you play. beaten = the headline when you win.
 // bonus = kept secret until you get there. allToys = uses everybody's toys. dozes = nods off, and says this on waking.
+// party = seconds of fireworks for beating them. prize = an extra line to go with it.
 // predicts = works out where your last elf is going and traps it. snuff = what pops up when one of their blinkers gets you. wins = the headline when they beat you.
 const RIVALS = [
   { name: "Casper",        toy: UNCLE,     says: "Follows you about, trying to lick you to death.",    rate: 1.1, skill: 0.1, likes: [3, 1],
-    follows: true, splash: "Slurp!", wins: "Casper licked you to death!" },
-  { name: "Thomas",        toy: BLINKER,   says: "Super smart. Already three moves ahead of you.",     rate: 1.4, skill: 1.0, likes: [1, 2],
-    predicts: true, snuff: "Saw that coming!", wins: "Thomas had it all planned!" },
+    follows: true, splash: "Slurp!", wins: "Casper licked you to death!", beaten: "Casper still loves you!" },
+  { name: "Thomas",        toy: BLINKER,   says: "Annoying at games. Already three moves ahead of you.", rate: 1.4, skill: 1.0, likes: [1, 2],
+    predicts: true, snuff: "Saw that coming!", wins: "Thomas had it all planned!", beaten: "Thomas did not see that coming!" },
   { name: "Mum",           toy: PRESENT,   says: "Leaves hand-crafted presents everywhere. Mind your step!", rate: 1.5, skill: 1.0, likes: [1, 2],
-    scatters: true, broken: "I made that!", wins: "You tripped over Mum's presents!" },
+    scatters: true, broken: "I made that!", wins: "You tripped over Mum's presents!", beaten: "Mum's not cross, just disappointed!" },
   { name: "Connie",        toy: SLEIGH,    says: "Likes everything neat and tidy. Your lights are neither.", rate: 1.4, skill: 0.8, likes: [1, 2],
-    neat: true, tidies: "That's better!", wins: "Connie tidied you away!" },
+    neat: true, tidies: "That's better!", wins: "Connie tidied you away!", beaten: "Connie is going to need a bigger bin!" },
   { name: "Felicity",      toy: SNOWFLAKE, says: "The judge. This whole competition was her idea.",    rate: 1.95, skill: 1.0, likes: [2, 1],
-    judges: true, wins: "The judge has decided. You lose!", beaten: "You beat the judge!" },
+    judges: true, wins: "The judge has decided. You lose!", beaten: "You beat the judge!", party: 5 },
   // The secret one. Only people who beat the judge find out about this.
   { name: "Dad",           toy: SPROUT,    says: "Has every toy in the box, but has just had a very big dinner.", rate: 1.6, skill: 0.9, likes: [1, 2],
-    bonus: true, allToys: true, dozes: "I wasn't asleep!", wins: "Dad won that half asleep!", beaten: "Dad was just resting his eyes!" },
+    bonus: true, allToys: true, dozes: "I wasn't asleep!", wins: "Dad won that half asleep!", beaten: "Dad was just resting his eyes!", party: 12,
+    prize: "You've beaten the whole family! Hardly anybody ever will." },
 ];
 const RANKS = [
   [0, "Blown Fuse"], [800, "One Dead Bulb"], [2500, "Tangled in the Loft"], [5000, "Tasteful Porch"],
@@ -509,6 +543,48 @@ function bell(freq, when = 0, vol = 0.12) {
 const tune = (notes, gap = 0.11) => notes.forEach((n, i) => bell(n, i * gap));
 const DROP_NOTES = { elf: [784, 988], uncle: [330, 277, 392, 233], blinker: [1175], present: [392, 494], sprout: [233, 220, 208, 196], sleigh: [659, 784, 988, 1319], snowflake: [523, 659, 784, 988, 1175] };
 
+/* ----- music: old carols, long out of copyright, that speed up along with the lights ----- */
+// Each note is a letter (capitals are the higher octave, # is a sharp) and how many beats it lasts.
+const CAROLS = {
+  jingle: "e1 e1 e2 e1 e1 e2 e1 g1 c1.5 d.5 e4 f1 f1 f1.5 f.5 f1 e1 e1 e.5 e.5 e1 d1 d1 e1 d2 g2 e1 e1 e2 e1 e1 e2 e1 g1 c1.5 d.5 e4 f1 f1 f1.5 f.5 f1 e1 e1 e.5 e.5 g1 g1 f1 d1 c4",
+  deck: "g1.5 f.5 e1 d1 c1 d1 e1 c1 d.5 e.5 f.5 d.5 e1.5 d.5 c1 z1 c2 g1.5 f.5 e1 d1 c1 d1 e1 c1 d.5 e.5 f.5 d.5 e1.5 d.5 c1 z1 c2 d1.5 e.5 f1 d1 e1.5 f.5 g1 d1 e.5 f#.5 g1 a.5 b.5 C1 b1 a1 g2 g1.5 f.5 e1 d1 c1 d1 e1 c1 a.5 a.5 a.5 a.5 g1.5 f.5 e1 d1 c2",
+  silent: "g1.5 a.5 g1 e3 g1.5 a.5 g1 e3 D2 D1 b3 C2 C1 g3 a2 a1 C1.5 b.5 a1 g1.5 a.5 g1 e3",
+  joy: "C1 b.75 a.25 g1.5 f.5 e1 d1 c1.5 g.5 a1.5 a.5 b1.5 b.5 C3",
+};
+const SEMITONE = { z: -1, c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11, C: 12, D: 14 };   // z is the b below the first c
+for (const name in CAROLS) CAROLS[name] = CAROLS[name].split(" ").map(n => {
+  const [, letter, sharp, beats] = n.match(/^([a-gzCD])(#?)([\d.]+)$/);
+  return { freq: 523.25 * 2 ** ((SEMITONE[letter] + (sharp ? 1 : 0)) / 12), beats: Number(beats) };
+});
+let musicOn = true;
+try { musicOn = localStorage.getItem("fairy-lights-music") !== "off"; }
+catch (e) { console.warn("Music setting could not be loaded, so it starts on:", e); }
+function setMusic(on) {
+  musicOn = on;
+  try { localStorage.setItem("fairy-lights-music", on ? "on" : "off"); }
+  catch (e) { console.warn(`Music setting (${on ? "on" : "off"}) could not be saved:`, e); }
+  showSound();
+}
+function showSound() { $("mute").textContent = muted ? "All off" : musicOn ? "Sound on" : "Music off"; }
+let carol = null, noteAt = 0, noteWait = 0;
+
+function playMusic(dt) {
+  const name = game.asleep ? "silent" : game.round % 2 ? "jingle" : "deck";
+  if (carol !== name) { carol = name; noteAt = 0; noteWait = 0.15; }
+  const gone = 1 - game.time / ROUND_SECONDS, beatsPerSecond = game.asleep ? 1.5 : 1.7 + 2.3 * gone;
+  noteWait -= dt;
+  while (noteWait < 0.1) {               // book notes slightly ahead so the rhythm stays steady
+    const n = CAROLS[carol][noteAt];
+    if (musicOn) bell(n.freq, Math.max(0, noteWait), game.asleep ? 0.035 : 0.05);
+    noteWait += n.beats / beatsPerSecond;
+    noteAt = (noteAt + 1) % CAROLS[carol].length;
+  }
+}
+function fanfare() {
+  let t = 0;
+  for (const n of CAROLS.joy) { bell(n.freq, t); bell(n.freq / 2, t, 0.08); t += n.beats * 0.36; }
+}
+
 /* ===== SCREEN =========================================================== */
 const $ = id => document.getElementById(id);
 const canvas = $("board"), ctx = canvas.getContext("2d");
@@ -658,13 +734,48 @@ function hud() {
   $("can-toy").classList.toggle("ready", game.supply[GOLD] >= toy.cost);
 }
 
+/* ----- fireworks made of fairy lights ----- */
+const sky = $("party"), skyCtx = sky.getContext("2d"), SPARKS = ["#ffc247", "#62c8ff", "#ff5d6c", "#8ee07f", "#f6efe0"];
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let partyLeft = 0, rocketWait = 0, sparks = [];
+function startParty(seconds) {
+  if (CALM) return;                      // this person has asked their device for less movement
+  sky.width = innerWidth; sky.height = innerHeight;
+  partyLeft = seconds; rocketWait = 0;
+}
+function drawParty(dt) {
+  if (partyLeft <= 0 && !sparks.length) return;
+  partyLeft -= dt; rocketWait -= dt;
+  if (partyLeft > 0 && rocketWait <= 0) {
+    rocketWait = 0.45;
+    const x = sky.width * (.1 + .8 * Math.random()), y = sky.height * (.08 + .5 * Math.random()), colour = SPARKS[Math.floor(Math.random() * SPARKS.length)];
+    const reach = Math.min(sky.width, sky.height) * (.35 + .3 * Math.random());
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * Math.PI * 2, v = reach * (i % 2 ? 1 : .6);
+      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, colour });
+    }
+    bell(1200 + Math.random() * 900, 0, 0.025);
+  }
+  skyCtx.clearRect(0, 0, sky.width, sky.height);
+  sparks = sparks.filter(p => (p.age += dt) < 1.7);
+  for (const p of sparks) {
+    p.vx *= 1 - 1.6 * dt; p.vy = p.vy * (1 - 1.6 * dt) + 70 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const fade = 1 - p.age / 1.7;
+    skyCtx.fillStyle = p.colour;
+    skyCtx.globalAlpha = fade * .25; skyCtx.beginPath(); skyCtx.arc(p.x, p.y, 9, 0, 7); skyCtx.fill();
+    skyCtx.globalAlpha = fade; skyCtx.beginPath(); skyCtx.arc(p.x, p.y, 3.5, 0, 7); skyCtx.fill();
+  }
+  skyCtx.globalAlpha = 1;
+}
+
 const msgTimers = [0, 0, 0];
 // Player 2's messages appear upside down at the far end. Leave who out to tell everyone playing.
 function say(text, who) {
   for (const w of who ? [who] : mode === "versus" ? [GOLD, ICE] : [GOLD]) {
     const m = $("msg" + w);
     m.textContent = text; m.classList.add("on");
-    clearTimeout(msgTimers[w]); msgTimers[w] = setTimeout(() => m.classList.remove("on"), 1300);
+    clearTimeout(msgTimers[w]); msgTimers[w] = setTimeout(() => m.classList.remove("on"), Math.max(1300, text.length * 60));   // longer for longer messages
   }
 }
 
@@ -675,6 +786,15 @@ function toCell(e) {
   const r = canvas.getBoundingClientRect();
   return { x: Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) / r.width * W))), y: Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) / r.height * H))) };
 }
+// Stop iPhones and iPads zooming in on a quick double tap or a pinch. Safari doesn't always obey the CSS alone.
+// Cards and buttons are left out of the touchend rule, because cancelling it there would cancel the tap too.
+document.addEventListener("touchend", e => {
+  if (e.cancelable && (e.target.id === "life" || !e.target.closest("#overlay, button, a, input"))) e.preventDefault();
+}, { passive: false });
+for (const type of ["dblclick", "gesturestart", "gesturechange"]) {
+  document.addEventListener(type, e => e.preventDefault(), { passive: false });
+}
+
 canvas.addEventListener("pointerdown", e => {
   if (!playing()) return;
   e.preventDefault(); wakeAudio(); canvas.setPointerCapture(e.pointerId);
@@ -700,7 +820,127 @@ canvas.addEventListener("pointerup", e => {
   if (result === "ground") { say(`Start on your ${a.who === GOLD ? "gold" : "blue"} ground`, a.who); bell(160); }
   if (result === "bulbs") { say(`You need ${p.cost} bulbs for ${p.a}`, a.who); bell(160); }
 });
-$("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "Sound off" : "Sound on"; if (!muted) wakeAudio(); });
+$("mute").addEventListener("click", () => { 
+  // Everything on, then no music, then silence, then round again.
+  if (muted) { muted = false; setMusic(true); } else if (musicOn) setMusic(false); else muted = true;
+  showSound();
+  if (!muted) wakeAudio();
+});
+
+/* ===== FACES: cartoons drawn in code, each on a 200 by 200 square ============ */
+// A patch of curly fur: overlapping blobs, each with a little swirl. Same curls every time.
+function curls(spots, fill, line) {
+  return spots.map(([x, y, r], i) => {
+    const a = i * 2.4, p = (t, k) => `${(x + Math.cos(a + t) * r * k).toFixed(1)} ${(y + Math.sin(a + t) * r * k).toFixed(1)}`;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill[i % fill.length]}"/><path d="M${p(0, .75)}Q${p(1.2, .95)} ${p(2.2, .6)}T${p(4, .25)}" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round" opacity=".55"/>`;
+  }).join("");
+}
+function ring(cx, cy, rx, ry, n, r, from = 0, to = Math.PI * 2) {
+  return Array.from({ length: n }, (_, i) => { const a = from + (to - from) * i / n; return [+(cx + Math.cos(a) * rx).toFixed(1), +(cy + Math.sin(a) * ry).toFixed(1), r + (i % 3) * 1.5]; });
+}
+const FUR = ["#e3b27c", "#eabf8d", "#dca76f"], EAR = ["#c98a50", "#d4975c", "#bf7f46"], SNOUT = ["#eec597", "#f2cfa6", "#e6b582"];
+const FACES = {
+  Casper: `
+    <g fill="none" stroke="#8a5a34" stroke-width="7" stroke-linecap="round"><path d="M72 48Q58 30 60 8M61 26Q50 22 44 12M66 36Q54 36 46 30"/><path d="M128 48Q142 30 140 8M139 26Q150 22 156 12M134 36Q146 36 154 30"/></g>
+    <circle cx="60" cy="7" r="6" fill="#ffc247"/><circle cx="43" cy="11" r="5" fill="#ff5d6c"/><circle cx="140" cy="7" r="6" fill="#ff5d6c"/><circle cx="157" cy="11" r="5" fill="#62c8ff"/>
+    ${curls([[70, 190, 20], [100, 194, 22], [130, 190, 20]], FUR, "#a8703c")}
+    <path d="M62 166Q100 186 138 166L136 177Q100 197 64 177Z" fill="#20242c"/>
+    ${curls([[40, 78, 15], [34, 96, 16], [31, 115, 17], [34, 134, 16], [43, 148, 13], [160, 78, 15], [166, 96, 16], [169, 115, 17], [166, 134, 16], [157, 148, 13]], EAR, "#8a5428")}
+    <ellipse cx="100" cy="100" rx="54" ry="56" fill="#e3b27c"/>
+    ${curls([...ring(100, 100, 50, 52, 17, 12), ...ring(100, 66, 34, 14, 9, 12), [100, 62, 14], [80, 78, 9], [120, 78, 9]], FUR, "#a8703c")}
+    ${curls([...ring(100, 127, 27, 19, 12, 11), [100, 127, 18]], SNOUT, "#b57c45")}
+    <path d="M89 140Q100 147 111 140L111 160Q111 174 100 174Q89 174 89 160Z" fill="#ff7d8d"/><path d="M100 147V164" stroke="#d9566a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M78 134Q90 147 100 137Q110 147 122 134" fill="none" stroke="#4a2c1a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M86 113Q100 105 114 113Q115 125 100 130Q85 125 86 113Z" fill="#2b1d18"/><ellipse cx="94" cy="114" rx="5" ry="2.6" fill="#fff" opacity=".55"/>
+    <circle cx="77" cy="94" r="10" fill="#22140e"/><circle cx="123" cy="94" r="10" fill="#22140e"/>
+    <circle cx="80" cy="90" r="3.6" fill="#fff"/><circle cx="126" cy="90" r="3.6" fill="#fff"/><circle cx="74" cy="98" r="1.8" fill="#fff" opacity=".7"/><circle cx="120" cy="98" r="1.8" fill="#fff" opacity=".7"/>
+    <circle cx="100" cy="189" r="8" fill="#dfe6ee" stroke="#9aa7b5" stroke-width="2"/>`,
+  Thomas: `
+    <path d="M26 200Q28 168 72 160L128 160Q172 168 174 200Z" fill="#f4f4f1"/><path d="M76 161Q100 190 124 161" fill="none" stroke="#cfd3d6" stroke-width="4"/>
+    <path d="M82 142H118V166Q100 182 82 166Z" fill="#e9b394"/>
+    <ellipse cx="53" cy="104" rx="9" ry="13" fill="#eeb797"/><ellipse cx="147" cy="104" rx="9" ry="13" fill="#eeb797"/><path d="M51 98q5 5 1 12M149 98q-5 5-1 12" fill="none" stroke="#cf8f70" stroke-width="2.5"/>
+    <path d="M56 84Q56 52 100 52Q144 52 144 84Q146 118 131 144Q117 164 100 164Q83 164 69 144Q54 118 56 84Z" fill="#f8cdb0"/>
+    <ellipse cx="72" cy="122" rx="8" ry="5" fill="#f2a08a" opacity=".35"/><ellipse cx="129" cy="122" rx="8" ry="5" fill="#f2a08a" opacity=".35"/>
+    <ellipse cx="80" cy="103" rx="8" ry="6" fill="#fff"/><ellipse cx="120" cy="103" rx="8" ry="6" fill="#fff"/>
+    <circle cx="83" cy="103" r="4.6" fill="#3f5d70"/><circle cx="123" cy="103" r="4.6" fill="#3f5d70"/><circle cx="84.5" cy="101" r="1.7" fill="#fff"/><circle cx="124.5" cy="101" r="1.7" fill="#fff"/>
+    <path d="M70 99Q80 92 90 99M110 99Q120 92 130 99" fill="none" stroke="#8d5232" stroke-width="3" stroke-linecap="round"/>
+    <path d="M109 84Q121 76 133 84" fill="none" stroke="#b06a35" stroke-width="5" stroke-linecap="round"/>
+    <path d="M98 104Q94 117 97 120Q101 123 106 119" fill="none" stroke="#d99775" stroke-width="3" stroke-linecap="round"/>
+    <path d="M76 130Q100 138 127 124Q122 148 100 148Q82 147 76 130Z" fill="#8c3038"/><path d="M79 132Q101 139 125 127Q123 135 120 138Q100 144 83 139Z" fill="#fff"/>
+    <path d="M129 121q4 2 3 7" fill="none" stroke="#d99775" stroke-width="3" stroke-linecap="round"/>
+    <path d="M50 96Q40 58 64 40Q84 24 112 28Q148 32 153 66Q155 84 149 97Q146 82 139 74Q132 84 121 78Q124 73 123 68Q113 84 94 86Q98 80 98 75Q86 90 68 91Q71 86 70 81Q58 86 50 96Z" fill="#d98f4a"/>
+    <path d="M66 46Q58 60 62 78M82 36Q72 56 78 80M100 33Q92 54 104 74M120 34Q120 54 134 72" fill="none" stroke="#f0b470" stroke-width="4" stroke-linecap="round"/><path d="M74 42Q64 58 69 80M110 32Q106 52 118 74M136 44Q140 58 146 78" fill="none" stroke="#b36f31" stroke-width="3" stroke-linecap="round"/>
+    <path d="M62 44Q66 4 124 6Q160 10 178 46Q164 36 146 40Q142 30 136 42Z" fill="#e23b4b"/><path d="M128 14Q150 20 162 38" fill="none" stroke="#b92a39" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="178" cy="50" r="12" fill="#fff"/><path d="M60 48Q100 20 142 46" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round"/>`,
+  Mum: `
+    <path d="M52 70Q44 36 78 26Q104 12 130 28Q160 42 156 82Q158 104 168 122Q176 144 158 154Q140 162 126 152L74 152Q58 164 40 154Q24 142 34 122Q46 100 52 70Z" fill="#4d3226"/>
+    <path d="M22 200Q24 170 70 160H130Q176 170 178 200Z" fill="#1f2c4d"/><path d="M78 158L100 186L122 158L128 164L106 196H94L72 164Z" fill="#2b3b63"/>
+    <path d="M84 138H116V160L100 182L84 160Z" fill="#edb597"/>
+    <path d="M60 84Q60 46 101 46Q142 46 142 84Q143 118 128 138Q115 155 101 155Q87 155 74 138Q59 118 60 84Z" fill="#fbd0b6"/>
+    <ellipse cx="74" cy="114" rx="10" ry="7" fill="#f08d80" opacity=".5"/><ellipse cx="128" cy="114" rx="10" ry="7" fill="#f08d80" opacity=".5"/>
+    <path d="M71 97Q81 85 91 97M111 97Q121 85 131 97" fill="none" stroke="#33221b" stroke-width="5" stroke-linecap="round"/><path d="M70 98l-5-3M132 98l5-3" stroke="#33221b" stroke-width="3" stroke-linecap="round"/>
+    <path d="M69 80Q80 71 91 78M111 78Q122 71 133 80" fill="none" stroke="#5f3f30" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M100 99Q96 111 99 114Q103 117 107 113" fill="none" stroke="#d99775" stroke-width="3" stroke-linecap="round"/>
+    <path d="M76 119Q101 128 126 119Q125 148 101 149Q77 148 76 119Z" fill="#8a2535"/><path d="M79 121Q101 129 123 121Q122 130 119 131Q101 136 83 131Q80 129 79 121Z" fill="#fff"/><path d="M87 143Q101 133 115 143Q109 149 101 149Q93 149 87 143Z" fill="#ef7f86"/>
+    <path d="M122 30Q96 34 80 56Q68 74 60 100Q62 126 48 140Q36 134 42 116Q54 92 54 68Q60 34 94 26Z" fill="#5f3f30"/><path d="M118 32Q140 46 144 76Q146 102 156 120Q164 138 152 146Q140 134 142 104Q138 64 112 42Z" fill="#5f3f30"/>
+    <path d="M74 44Q60 62 58 88M46 120Q42 132 48 142M134 48Q148 66 148 94M156 124Q162 136 156 144" fill="none" stroke="#83594a" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M132 56l10 14" stroke="#ffc247" stroke-width="5" stroke-linecap="round"/><circle cx="62" cy="126" r="4" fill="#fff"/><circle cx="141" cy="126" r="4" fill="#fff"/>
+    <g transform="rotate(-9 150 172)"><path d="M122 152L178 147L182 196L118 200Z" fill="#e23b4b"/><path d="M144 150L157 149L159 198L145 199Z" fill="#8ee07f"/><path d="M120 173L180 168L181 178L119 183Z" fill="#8ee07f"/><path d="M151 149Q128 148 130 135Q140 127 151 149Q158 124 172 131Q174 145 151 149Z" fill="#8ee07f" stroke="#57a84c" stroke-width="2.5"/><path d="M126 160l11 5M164 188l12-5" stroke="#f6efe0" stroke-width="5" opacity=".85"/></g>
+    <path d="M112 182q12-7 17 1q2 9-9 11" fill="#fbd0b6" stroke="#e0a588" stroke-width="2"/>`,
+  Connie: `
+    <path d="M53 74Q52 24 100 22Q148 24 147 74Q152 128 168 200H32Q48 128 53 74Z" fill="#8d5730"/>
+    <path d="M24 200Q28 170 72 160H128Q172 170 176 200Z" fill="#4a4338"/><path d="M76 154L100 190L124 154L138 164L108 200H92L62 164Z" fill="#b0713a"/><path d="M100 190V200" stroke="#d9b45c" stroke-width="4"/><circle cx="74" cy="183" r="3" fill="#d9b45c"/><circle cx="126" cy="183" r="3" fill="#d9b45c"/>
+    <path d="M85 138H115V158L100 180L85 158Z" fill="#ecb698"/>
+    <path d="M60 84Q60 42 100 42Q140 42 140 84Q141 116 126 138Q113 156 100 156Q87 156 74 138Q59 116 60 84Z" fill="#fbd2b9"/>
+    <ellipse cx="74" cy="119" rx="9" ry="5" fill="#f2a08a" opacity=".35"/><ellipse cx="126" cy="119" rx="9" ry="5" fill="#f2a08a" opacity=".35"/>
+    <ellipse cx="81" cy="99" rx="8.5" ry="6.5" fill="#fff"/><ellipse cx="119" cy="99" rx="8.5" ry="6.5" fill="#fff"/><circle cx="81" cy="99" r="5" fill="#6b4527"/><circle cx="119" cy="99" r="5" fill="#6b4527"/><circle cx="82.5" cy="97" r="1.7" fill="#fff"/><circle cx="120.5" cy="97" r="1.7" fill="#fff"/>
+    <path d="M71 97Q81 87 91 96M109 96Q119 87 129 97" fill="none" stroke="#4d2f1b" stroke-width="3.5" stroke-linecap="round"/><path d="M71 84Q81 77 91 82M109 82Q119 77 129 84" fill="none" stroke="#9a6236" stroke-width="4" stroke-linecap="round"/>
+    <path d="M99 101Q95 115 98 118Q102 121 106 117" fill="none" stroke="#d99775" stroke-width="3" stroke-linecap="round"/>
+    <path d="M83 134Q100 144 118 131" fill="none" stroke="#b5525a" stroke-width="4.5" stroke-linecap="round"/><path d="M119 128q4 2 2 6" fill="none" stroke="#d99775" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M100 25Q80 40 68 66Q60 86 59 112Q58 160 46 200H26Q44 140 48 88Q50 30 100 25Z" fill="#a96a3a"/><path d="M100 25Q122 38 133 66Q141 86 142 112Q143 160 154 200H174Q156 140 152 88Q150 30 100 25Z" fill="#a96a3a"/>
+    <path d="M86 34Q62 56 57 96Q55 150 40 196M114 34Q140 56 144 96Q146 150 160 196" fill="none" stroke="#cb8a50" stroke-width="4" stroke-linecap="round"/><path d="M76 36Q54 60 52 100M124 36Q146 60 149 100" fill="none" stroke="#84502b" stroke-width="3" stroke-linecap="round"/>
+    <path d="M54 54Q100 22 146 54" fill="none" stroke="#e23b4b" stroke-width="8" stroke-linecap="round"/><path d="M100 32Q84 10 70 16Q66 32 72 46Q86 50 100 32ZM100 32Q116 10 130 16Q134 32 128 46Q114 50 100 32Z" fill="#ff5d6c" stroke="#b92a39" stroke-width="2.5" stroke-linejoin="round"/><circle cx="100" cy="32" r="7" fill="#e23b4b" stroke="#b92a39" stroke-width="2.5"/>
+    <path d="M36 200L28 152" stroke="#8a5a34" stroke-width="7" stroke-linecap="round"/><g fill="#62c8ff"><circle cx="26" cy="140" r="13"/><circle cx="14" cy="128" r="11"/><circle cx="35" cy="124" r="12"/><circle cx="22" cy="112" r="12"/></g><path d="M26 148Q20 130 23 110M28 146Q16 136 11 126M28 146Q36 134 37 122" fill="none" stroke="#c9ecff" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M184 108l3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM172 78l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#fff3c4"/>`,
+  Felicity: `
+    <circle cx="100" cy="28" r="20" fill="#b98754"/><path d="M88 22Q100 10 112 24M90 34Q102 22 114 34" fill="none" stroke="#dcae78" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M20 200Q24 168 68 158H132Q176 168 180 200Z" fill="#6fcfc2"/><path d="M76 154H124L132 200H68Z" fill="#23252c"/><path d="M71 176H129M70 188H130" stroke="#5c606b" stroke-width="5"/><path d="M74 156Q64 176 66 200M126 156Q136 176 134 200" fill="none" stroke="#fff" stroke-width="5"/><path d="M69 160Q58 178 60 200M131 160Q142 178 140 200" fill="none" stroke="#ff6fae" stroke-width="3"/>
+    <path d="M84 138H116V158Q100 172 84 158Z" fill="#f0b99c"/><path d="M78 157Q100 178 122 157" fill="none" stroke="#15161b" stroke-width="5"/>
+    <ellipse cx="54" cy="102" rx="8" ry="12" fill="#f3bd9f"/><ellipse cx="146" cy="102" rx="8" ry="12" fill="#f3bd9f"/>
+    <path d="M56 84Q56 40 100 40Q144 40 144 84Q145 118 129 138Q115 155 100 155Q85 155 71 138Q55 118 56 84Z" fill="#fdd6be"/>
+    <ellipse cx="73" cy="118" rx="12" ry="9" fill="#f48f88" opacity=".5"/><ellipse cx="127" cy="118" rx="12" ry="9" fill="#f48f88" opacity=".5"/>
+    <g fill="#d9916c"><circle cx="90" cy="112" r="1.5"/><circle cx="84" cy="109" r="1.5"/><circle cx="111" cy="112" r="1.5"/><circle cx="117" cy="109" r="1.5"/></g>
+    <ellipse cx="80" cy="99" rx="9" ry="7" fill="#fff"/><ellipse cx="120" cy="99" rx="9" ry="7" fill="#fff"/><circle cx="81" cy="99" r="5.2" fill="#5b7f8f"/><circle cx="121" cy="99" r="5.2" fill="#5b7f8f"/><circle cx="82.5" cy="97" r="1.8" fill="#fff"/><circle cx="122.5" cy="97" r="1.8" fill="#fff"/>
+    <path d="M70 97Q80 88 90 97M110 97Q120 88 130 97" fill="none" stroke="#7b5334" stroke-width="3" stroke-linecap="round"/><path d="M70 85Q80 80 90 85" fill="none" stroke="#b98754" stroke-width="4" stroke-linecap="round"/><path d="M109 80Q120 70 131 79" fill="none" stroke="#b98754" stroke-width="4" stroke-linecap="round"/>
+    <path d="M99 102Q96 113 99 116Q102 118 106 115" fill="none" stroke="#dd9c7c" stroke-width="3" stroke-linecap="round"/>
+    <path d="M82 132Q100 145 119 129" fill="none" stroke="#c25563" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M52 92Q46 38 100 34Q154 38 148 92Q142 66 124 56Q100 48 76 56Q58 66 52 92Z" fill="#c6935d"/><path d="M62 70Q76 46 100 40M84 50Q94 42 102 38M138 70Q124 46 100 40" fill="none" stroke="#e3b981" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M54 88Q46 98 52 108Q57 112 55 118M146 88Q154 98 148 108Q143 112 146 120" fill="none" stroke="#c6935d" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M44 22Q64 18 70 40Q52 44 44 22Z" fill="#3fa35a" transform="translate(16 -2)"/><path d="M140 22Q120 18 114 38Q132 42 140 22Z" fill="#3fa35a"/><circle cx="100" cy="42" r="5" fill="#ff5d6c"/><circle cx="91" cy="38" r="5" fill="#e23b4b"/><circle cx="109" cy="38" r="5" fill="#e23b4b"/>
+    <path d="M166 200V172" stroke="#8a5a34" stroke-width="8" stroke-linecap="round"/><g transform="rotate(7 164 148)"><rect x="136" y="120" width="56" height="58" rx="8" fill="#fff" stroke="#ffc247" stroke-width="5"/><path d="M169 168V132L149 157H179" fill="none" stroke="#e23b4b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+  Dad: `
+    <path d="M16 200Q20 168 68 160H132Q180 168 184 200Z" fill="#1f2c4d"/><path d="M78 159Q100 184 122 159" fill="none" stroke="#34466f" stroke-width="5"/>
+    <path d="M100 176L114 200H86Z" fill="#3fa35a"/><circle cx="100" cy="176" r="4" fill="#ffc247"/><circle cx="96" cy="191" r="3" fill="#ff5d6c"/><circle cx="105" cy="195" r="3" fill="#62c8ff"/>
+    <g transform="rotate(9 100 160)">
+    <path d="M80 138H120V164Q100 180 80 164Z" fill="#dc9d7e"/>
+    <ellipse cx="50" cy="104" rx="10" ry="14" fill="#e9ab8b"/><ellipse cx="150" cy="104" rx="10" ry="14" fill="#e9ab8b"/><path d="M48 98q5 5 1 12M152 98q-5 5-1 12" fill="none" stroke="#c98566" stroke-width="2.5"/>
+    <path d="M54 84Q56 38 100 38Q144 38 146 84Q148 120 134 142Q120 160 100 160Q80 160 66 142Q52 120 54 84Z" fill="#f2b998"/>
+    <path d="M57 118Q60 134 68 144Q82 160 100 160Q118 160 132 144Q140 134 143 118Q134 134 122 136Q118 125 102 125Q86 125 80 136Q66 134 57 118Z" fill="#b98a72" opacity=".4"/><g fill="#8a6654" opacity=".7"><circle cx="66" cy="134" r="1.2"/><circle cx="72" cy="141" r="1.2"/><circle cx="79" cy="145" r="1.2"/><circle cx="76" cy="150" r="1.2"/><circle cx="85" cy="152" r="1.2"/><circle cx="92" cy="154" r="1.2"/><circle cx="101" cy="155" r="1.2"/><circle cx="110" cy="154" r="1.2"/><circle cx="118" cy="151" r="1.2"/><circle cx="125" cy="146" r="1.2"/><circle cx="131" cy="140" r="1.2"/><circle cx="136" cy="132" r="1.2"/><circle cx="88" cy="128" r="1.2"/><circle cx="96" cy="127" r="1.2"/><circle cx="108" cy="127" r="1.2"/><circle cx="116" cy="129" r="1.2"/><circle cx="84" cy="146" r="1.2"/><circle cx="120" cy="143" r="1.2"/></g>
+    <path d="M62 56Q46 70 51 104L58 107Q60 98 59 88Q60 72 67 60ZM138 56Q154 70 149 104L142 107Q140 98 141 88Q140 72 133 60Z" fill="#77675c"/><path d="M57 68Q52 80 54 94M143 68Q148 80 146 94" fill="none" stroke="#a89a90" stroke-width="2.5" stroke-linecap="round"/><path d="M78 72Q84 63 95 61" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/><path d="M84 78Q100 74 117 78" fill="none" stroke="#d99c7c" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+    <ellipse cx="73" cy="112" rx="10" ry="6" fill="#e8806f" opacity=".45"/><ellipse cx="127" cy="112" rx="10" ry="6" fill="#e8806f" opacity=".45"/>
+    <path d="M68 98Q80 107 92 98M108 98Q120 107 132 98" fill="none" stroke="#5a3d2e" stroke-width="4.5" stroke-linecap="round"/><path d="M72 108Q80 112 88 108M112 108Q120 112 128 108" fill="none" stroke="#cf8f70" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M67 88Q80 83 92 89M108 89Q120 83 133 88" fill="none" stroke="#7a5a45" stroke-width="5" stroke-linecap="round"/>
+    <path d="M97 100Q91 116 95 120Q101 125 108 119" fill="none" stroke="#c98566" stroke-width="3.5" stroke-linecap="round"/>
+    <ellipse cx="102" cy="139" rx="12" ry="10" fill="#6e2430"/><path d="M93 144Q102 138 111 144Q107 149 102 149Q97 149 93 144Z" fill="#e2737b"/>
+    <path d="M64 52L58 18L76 30L86 5L101 26L117 5L126 30L143 18L137 52Q100 38 64 52Z" fill="#8e5bd0"/><path d="M64 52Q100 38 137 52" fill="none" stroke="#b78bea" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(8 4)" fill="none" stroke="#c9ecff" stroke-linecap="round" stroke-linejoin="round"><path d="M14 88H28L14 104H28" stroke-width="5"/><path d="M8 56H26L8 76H26" stroke-width="6"/><path d="M4 16H28L4 42H28" stroke-width="7"/></g>`,
+};
+// The picture for a rival, or nothing if they haven't been drawn yet. Add faces above, under the name used in RIVALS.
+function face(rival, big) {
+  const art = FACES[rival.name.replace(" (again)", "")];
+  return art ? `<svg class="face${big ? " big" : ""}" viewBox="0 0 200 200" role="img" aria-label="${rival.name}">${art}</svg>` : "";
+}
 
 /* ===== ROUNDS AND SCORES ================================================ */
 const DEMO = { likes: [2, 1], skill: 1 };
@@ -743,7 +983,7 @@ function enterInitials(score, lostTo) {
       table.splice(place - 1, 0, row);
       table.length = Math.min(table.length, TABLE_SIZE);
       showTable(row, saveTable());
-      tune([784, 988, 1175, 1568]);
+      if (place === 1) { startParty(4); fanfare(); } else tune([784, 988, 1175, 1568]);
     });
   const show = () => {
     [...$("slots").children].forEach((c, i) => { c.textContent = name[i] || ""; c.classList.toggle("now", i === name.length); });
@@ -779,12 +1019,15 @@ function showTable(mine, saved = true) {
 }
 
 function card(html, button, action) {
+  for (const w of [GOLD, ICE]) $("msg" + w).classList.remove("on");
   $("card").innerHTML = html;
+  $("card").className = "";
   const b = document.createElement("button");
   b.type = "button"; b.id = "go"; b.textContent = button;
   b.addEventListener("click", () => { wakeAudio(); action(); });
   $("card").append(b);
   $("overlay").hidden = false;
+  $("overlay").scrollTop = 0;            // in case the last card had been scrolled
 }
 // People are still tapping madly when a round ends, so the buttons wait a second.
 function ignoreTaps() {
@@ -799,6 +1042,28 @@ function extraButton(text, action) {
 }
 
 /* ----- about the Game of Life, with a tiny elf marching round and round ----- */
+// One step of the Game of Life on an n by n board whose edges join up. lit is a Set of "across,down".
+function lifeStep(lit, n) {
+  const near = {};                     // how many lit neighbours each square has
+  for (const k of lit) {
+    const [a, b] = k.split(",").map(Number);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) {
+      const to = `${(a + dx + n) % n},${(b + dy + n) % n}`;
+      near[to] = (near[to] || 0) + 1;
+    }
+  }
+  return new Set(Object.keys(near).filter(k => near[k] === 3 || (near[k] === 2 && lit.has(k))));
+}
+function drawLights(c, lit, n, unlit) {
+  const x = c.getContext("2d"), z = c.width / n;
+  const dot = (a, b, r) => { x.beginPath(); x.arc((a + .5) * z, (b + .5) * z, z * r, 0, 7); x.fill(); };
+  x.fillStyle = "#0b1422"; x.fillRect(0, 0, c.width, c.height);
+  if (unlit) { x.fillStyle = "#2a3d5a"; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) dot(a, b, .13); }
+  const at = [...lit].map(k => k.split(",").map(Number));
+  x.fillStyle = "rgba(255, 194, 71, .22)"; for (const [a, b] of at) dot(a, b, .72);
+  x.fillStyle = "#ffc247"; for (const [a, b] of at) dot(a, b, .4);
+  x.fillStyle = "#fff3d0"; for (const [a, b] of at) dot(a, b, .16);
+}
 function about() {
   card(`<h1>How do the lights know what to do?</h1>
     <div id="toy"><canvas id="tiny" width="240" height="240"></canvas><p>Nobody steers this elf. Every light just follows the same rules, over and over.</p></div>
@@ -807,26 +1072,87 @@ function about() {
       <li>With fewer it's lonely, with more it's crowded, and it goes out.</li>
       <li>A dark square with <b>exactly 3</b> lit neighbours lights up.</li>
     </ul>
-    <p>That's the <b>Game of Life</b>, invented by the mathematician John Conway in 1970. From those tiny rules come things that march, pulse and explode.</p>
-    <p><a href="https://playgameoflife.com/" target="_blank" rel="noopener">Draw your own at playgameoflife.com</a></p>`, "Back", title);
-  const c = $("tiny"), x = c.getContext("2d"), n = 10, z = c.width / n;
+    <p>That's the <b>Game of Life</b>, invented by the mathematician John Conway in 1970. From those tiny rules come things that march, pulse and explode.</p>`, "Make your own", playground);
+  extraButton("Back", title);
+  const c = $("tiny");
   let lit = new Set(["1,0", "2,1", "0,2", "1,2", "2,2"]);
-  const step = () => {
-    x.fillStyle = "#0b1422"; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = "#ffc247";
-    const near = {};                     // how many lit neighbours each square has
-    for (const k of lit) {
-      const [a, b] = k.split(",").map(Number);
-      x.beginPath(); x.arc((a + .5) * z, (b + .5) * z, z * .4, 0, 7); x.fill();
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) {
-        const to = `${(a + dx + n) % n},${(b + dy + n) % n}`;
-        near[to] = (near[to] || 0) + 1;
-      }
-    }
-    lit = new Set(Object.keys(near).filter(k => near[k] === 3 || (near[k] === 2 && lit.has(k))));
-  };
+  const step = () => { drawLights(c, lit, 10); lit = lifeStep(lit, 10); };
   step();
   const timer = setInterval(() => { if (c.isConnected) step(); else clearInterval(timer); }, 350);
+}
+// Draw your own lights and see what they do. No rivals, no score, just Conway's rules.
+function playground() {
+  const n = 20;
+  card(`<h1>Make your own</h1>
+    <canvas id="life" width="800" height="800"></canvas>
+    <p id="lifeSays" role="status"></p>
+    <div id="lifeKeys"><button type="button" id="lifeGo"></button><button type="button" id="lifeStep">One step</button><button type="button" id="lifeClear">Clear</button></div>
+    <div id="shapes"></div>`, "Back", about);
+  $("go").className = "second";
+  $("card").classList.add("wide");
+  const c = $("life");
+  let lit = new Set(), on = false, steps = 0, paint = null, from = null;
+  const show = text => {
+    drawLights(c, lit, n, true);
+    $("lifeGo").textContent = on ? "Pause" : "Switch on";
+    $("lifeGo").disabled = $("lifeStep").disabled = !lit.size;
+    $("lifeSays").textContent = text || `Step ${steps}: ${lit.size} ${lit.size === 1 ? "light" : "lights"} on.`;
+  };
+  const fresh = (cells, text) => { lit = new Set(cells); on = false; steps = 0; show(text); };
+  const step = () => {
+    const next = lifeStep(lit, n);
+    const still = next.size === lit.size && [...next].every(k => lit.has(k));
+    lit = next; steps++;
+    if (!lit.size) { on = false; show("All the lights went out! Too lonely or too crowded. Try another."); }
+    else if (still) { on = false; show("Perfectly balanced. These will stay just like this for ever."); }
+    else show();
+  };
+  const hint = "Touch the bulbs to draw, then switch on.";
+  $("lifeGo").addEventListener("click", () => { on = !on; show(); });
+  $("lifeStep").addEventListener("click", () => { on = false; step(); });
+  $("lifeClear").addEventListener("click", () => fresh([], hint));
+  // The family's toys, except any belonging to a secret level.
+  const secret = RIVALS.filter(r => r.bonus).map(r => r.toy);
+  for (const p of [ELF, UNCLE, BLINKER, PRESENT, SLEIGH, SNOWFLAKE, SPROUT].filter(p => !secret.includes(p))) {
+    const b = document.createElement("button");
+    b.type = "button"; b.append(toyPicture(p), p.key[0].toUpperCase() + p.key.slice(1));
+    b.addEventListener("click", () => fresh(p.cells.map(([dx, dy]) => `${n / 2 + dx},${n / 2 + dy}`), `${p.a[0].toUpperCase() + p.a.slice(1)}. Switch on, or add some lights of your own.`));
+    $("shapes").append(b);
+  }
+  // Drawing: the first bulb you touch decides whether the stroke lights bulbs or puts them out.
+  const square = e => {
+    const r = c.getBoundingClientRect(), at = v => Math.max(0, Math.min(n - 1, Math.floor(v * n)));
+    return [at((e.clientX - r.left) / r.width), at((e.clientY - r.top) / r.height)];
+  };
+  const stroke = to => {               // fills in the squares between, so quick strokes have no gaps
+    const far = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), 1);
+    for (let i = 0; i <= far; i++) {
+      const k = `${Math.round(from[0] + (to[0] - from[0]) * i / far)},${Math.round(from[1] + (to[1] - from[1]) * i / far)}`;
+      if (paint) lit.add(k); else lit.delete(k);
+    }
+    from = to;
+    if (!lit.size) { on = false; steps = 0; }
+    show(lit.size ? "" : hint);
+  };
+  c.addEventListener("pointerdown", e => {
+    if (!e.isPrimary) return;          // one finger draws
+    c.setPointerCapture(e.pointerId);
+    from = square(e); paint = !lit.has(from.join()); stroke(from);
+  });
+  c.addEventListener("pointermove", e => { if (e.isPrimary && from) stroke(square(e)); });
+  for (const type of ["pointerup", "pointercancel"]) c.addEventListener(type, e => { if (e.isPrimary) from = null; });
+  fresh([], hint);
+  const timer = setInterval(() => { if (!c.isConnected) clearInterval(timer); else if (on && !from) step(); }, 160);
+}
+
+// The sound button is hidden during a two player match, so the cards either side of one have this.
+function musicButton() {
+  const label = () => muted ? "All sound is off" : musicOn ? "Music is on" : "Music is off";
+  extraButton(label(), () => {
+    if (muted) { muted = false; setMusic(true); } else setMusic(!musicOn);
+    $("musicButton").textContent = label();
+  });
+  $("card").lastElementChild.id = "musicButton";
 }
 
 /* ----- two players, one screen ----- */
@@ -837,6 +1163,7 @@ function chooseToy() {
     <p>Lay the screen flat and sit at opposite ends. <span class="g">Gold</span> starts at the bottom, <span class="b">blue</span> at the top.</p>
     <p>You both swipe for elves. What should a tap drop?</p><div id="toys"></div>`, "Back", title);
   $("go").className = "second";
+  musicButton();
   for (const { toy } of RIVALS.filter(r => !r.bonus)) {   // don't give the secret away
     const b = document.createElement("button");
     b.type = "button"; b.id = "toy-" + toy.key;
@@ -848,7 +1175,7 @@ function chooseToy() {
 }
 function startMatch(toy) {
   game = new Game(1, { name: "Blue", human: true, toy, rate: BULBS_PER_SECOND });
-  glow.fill(0); pops = []; bursts = []; aims.clear(); lastSecond = 99;
+  glow.fill(0); pops = []; bursts = []; aims.clear(); lastSecond = 99; carol = null; partyLeft = 0;
   mode = "versus"; countdown = 3;
   $("app").classList.add("versus");
   $("overlay").hidden = true;
@@ -863,6 +1190,7 @@ function endMatch() {
     <p>${mine} squares. Rounds won: ${wins[who]}</p></div>`;
   card(side(ICE, ice), "Rematch", () => startMatch(toy));
   extraButton("Change toy", chooseToy);
+  musicButton();
   extraButton("Finish", () => { wins = [0, 0, 0]; title(); });
   $("card").insertAdjacentHTML("beforeend", side(GOLD, gold));
 }
@@ -877,10 +1205,22 @@ function toyPicture(p) {
   for (const [dx, dy] of p.cells) { x.beginPath(); x.arc(z / 2 + (dx - mx) * step, z / 2 + (dy - my) * step, step * .42, 0, 7); x.fill(); }
   return c;
 }
-function newRun() { total = 0; round = 1; startRound(); }
+let testing = false;                // true after using the secret level picker: nothing scored then counts
+function newRun() { testing = false; total = 0; round = 1; startRound(); }
+// For trying out later levels: tap the title on the start screen five times.
+function pickLevel() {
+  card(`<h1>Pick a level</h1><p>Secret test mode. Scores won't count.</p><div id="toys"></div>`, "Back", title);
+  $("go").className = "second";
+  RIVALS.forEach((r, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = `level-${i + 1}`; b.textContent = `${i + 1}. ${r.name}`;
+    b.addEventListener("click", () => { wakeAudio(); testing = true; total = 0; round = i + 1; startRound(); });
+    $("toys").append(b);
+  });
+}
 function startRound() {
   game = new Game(round, rivalFor(round));
-  glow.fill(0); pops = []; bursts = []; aims.clear(); mode = "play";
+  glow.fill(0); pops = []; bursts = []; aims.clear(); mode = "play"; carol = null; partyLeft = 0;
   $("roundLab").textContent = `Round ${round}`;
   $("rival").textContent = game.rival.name;
   $("overlay").hidden = true;
@@ -898,7 +1238,7 @@ function title() {
       <li><b>Tap</b> to drop an exploding uncle. You get a new toy every level.</li>
       <li><b>Baubles</b> burst when your lights touch them, and splash the ground your colour.</li>
     </ul>
-    <p>First up: <span class="b">${RIVALS[0].name}</span>. ${RIVALS[0].says}</p>
+    <div class="who">${face(RIVALS[0])}<p>First up: <span class="b">${RIVALS[0].name}</span>. ${RIVALS[0].says}</p></div>
     <p class="dim">${OFFICIAL
       ? table.length ? `Score to beat: ${table[0].score.toLocaleString("en-GB")} by ${table[0].name}` : "The high score table is empty. Be the first."
       : `Practice mode. ${best ? `Your best is ${best.toLocaleString("en-GB")}. ` : ""}The high score table lives on the iPad.`}</p>`,
@@ -906,6 +1246,8 @@ function title() {
   if (OFFICIAL) extraButton("High scores", () => showTable());
   extraButton("Two players, one screen", chooseToy);
   extraButton("How do the lights work?", about);
+  let taps = 0;
+  $("card").querySelector("h1").addEventListener("click", () => { if (++taps === 5) pickLevel(); });
 }
 function endRound() {
   const { gold, ice } = game.count(), won = gold >= ice;
@@ -913,25 +1255,26 @@ function endRound() {
   total += game.points[GOLD] + gold * round; game.points[GOLD] = 0;
   const sum = `<p><span class="g">You ${gold}</span> squares, <span class="b">${game.rival.name} ${ice}</span></p>`;
   // Saved after every round, so closing the app between rounds doesn't lose a best score.
-  const isBest = total > best;
+  const isBest = !testing && total > best;
   if (isBest) {
     best = total;
     try { localStorage.setItem("fairy-lights-best", String(best)); }
     catch (e) { console.warn("Best score could not be saved:", best, e); }
   }
   if (won) {
-    tune([523, 659, 784, 1047]);
+    const { party, prize } = game.rival;
+    if (party) { startParty(party); fanfare(); } else tune([523, 659, 784, 1047]);
     round++;
     const next = rivalFor(round);
-    card(`<h1>${game.rival.beaten || `You beat ${game.rival.name}!`}</h1>${sum}<div class="big">${total.toLocaleString("en-GB")}</div>
-      <p>${next.bonus ? "<b>But wait... a secret bonus level!</b><br>It's" : "Next:"} <span class="b">${next.name}</span>. ${next.says}</p><div id="toy"><p><b>Tap now drops ${next.toy.a}.</b> ${next.toy.does}</p></div><p class="dim">Points are worth ${round} times as much in round ${round}.</p>`,
+    card(`<h1>${game.rival.beaten || `You beat ${game.rival.name}!`}</h1>${sum}<div class="big">${total.toLocaleString("en-GB")}</div>${prize ? `<p><b>${prize}</b></p>` : ""}
+      <div class="who">${face(next)}<p>${next.bonus && round <= RIVALS.length ? "<b>But wait... a secret bonus level!</b><br>It's" : "Next:"} <span class="b">${next.name}</span>. ${next.says}</p></div><div id="toy"><p><b>Tap now drops ${next.toy.a}.</b> ${next.toy.does}</p></div><p class="dim">Points are worth ${round} times as much in round ${round}.</p>`,
       `Face ${next.name}`, startRound);
     $("toy").prepend(toyPicture(next.toy));
   } else {
     tune([392, 330, 262, 196], 0.18);
-    const rank = RANKS.filter(r => total >= r[0]).pop()[1], score = total, lostTo = game.rival.name, onTable = makesTheTable(score);
-    card(`<h1>${game.rival.wins || `${lostTo} wins`}</h1>${sum}<div class="big">${score.toLocaleString("en-GB")}</div>
-      <p>Your rank: <b>${rank}</b></p><p class="dim">${OFFICIAL
+    const rank = RANKS.filter(r => total >= r[0]).pop()[1], score = total, lostTo = game.rival.name, onTable = !testing && makesTheTable(score);
+    card(`${face(game.rival, true)}<h1>${game.rival.wins || `${lostTo} wins`}</h1>${sum}<div class="big">${score.toLocaleString("en-GB")}</div>
+      <p>Your rank: <b>${rank}</b></p><p class="dim">${testing ? "Test mode, so this score doesn't count." : OFFICIAL
         ? onTable ? "That's a high score!" : `You needed more than ${table[table.length - 1].score.toLocaleString("en-GB")} to make the table.`
         : `${isBest ? "Your best practice yet!" : `Your practice best is ${best.toLocaleString("en-GB")}.`} Now do it on the iPad, where it counts.`}</p>`,
       onTable ? "Enter your initials" : "One more go", onTable ? () => enterInitials(score, lostTo) : newRun);
@@ -951,6 +1294,7 @@ function frame(now) {
     if (countdown <= 0) { bell(1047); say("Go!"); } else if (Math.ceil(countdown) !== before) bell(660);
   } else if (playing()) {
     game.tick(dt);
+    playMusic(dt);
     const s = Math.ceil(game.time);
     if (s !== lastSecond && s === FINALE_SECONDS) say("Last 10 seconds! Double bulbs!");
     if (s !== lastSecond && s <= 5 && s > 0) bell(880, 0, 0.07);
@@ -973,13 +1317,13 @@ function frame(now) {
     }
   }
   game.events.length = 0;
-  hud(); draw(dt);
+  hud(); draw(dt); drawParty(dt);
   if (mode === "play" && game.time <= 0) endRound();
   if (mode === "versus" && game.time <= 0) endMatch();
   requestAnimationFrame(frame);
 }
 new ResizeObserver(resize).observe($("stage"));
-resize(); title(); requestAnimationFrame(frame);
+showSound(); resize(); title(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
