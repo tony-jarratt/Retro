@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Fairy Lights War</title>
+<meta name="claude:search" content="A one-minute Christmas arcade strategy game for phones and tablets. Swipe to send marching elves and tap to drop a different special shape each level, made of fairy lights that live and die by the rules of Conway's Game of Life, and cover more of the board than your rival. Beat each rival to face a tougher one and chase a high score, or lay a tablet flat for two players at opposite ends. Dark night-time board with glowing gold and blue bulbs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito+Sans:wght@400;700;900&display=swap">
+<style>
+/* One screen: score strip, tug-of-war bar, board, reminder of the two moves. Night only, because lights need the dark.
+   Upright: stacked. Sideways (iPad): board on the left, controls on the right. */
+:root {
+  --night: #101b2d;
+  --panel: #1b2b44;
+  --line: #38506f;
+  --text: #f6efe0;
+  --muted: #a9b9cf;
+  --gold: #ffc247;
+  --ice: #62c8ff;
+  --berry: #ff5d6c;
+  --display: "Chango", "Arial Rounded MT Bold", sans-serif;
+  --body: "Nunito Sans", -apple-system, "Helvetica Neue", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: var(--night); color: var(--text); font-family: var(--body);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+#app { height: 100%; max-width: 760px; margin: 0 auto; padding: 8px 16px; display: flex; flex-direction: column; gap: 8px; }
+#hud { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#hud .num { font-family: var(--display); font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#hud .lab { font-size: 12px; color: var(--muted); }
+#clock { text-align: center; }
+#clock.low .num { color: var(--berry); }
+#right { text-align: right; display: flex; gap: 10px; align-items: center; }
+#mute { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 8px; height: 40px; padding: 0 9px; font: 700 12px var(--body); }
+#bar { height: 12px; border-radius: 6px; overflow: hidden; display: flex; background: var(--panel); flex: none; }
+#bar i { display: block; height: 100%; transition: width .2s; }
+#barP { background: var(--gold); }
+#barN { flex: 1; }
+#barR { background: var(--ice); }
+#stage { flex: 1; min-height: 0; min-width: 0; position: relative; display: flex; justify-content: center; align-items: center; }
+#board { display: block; border-radius: 8px; touch-action: none; }
+.msg { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-weight: 900; pointer-events: none; opacity: 0; transition: opacity .2s; text-shadow: 0 1px 5px #000; }
+.msg.on { opacity: 1; }
+#supply { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+#supply .track { flex: 1; height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+#supplyFill { height: 100%; width: 0; background: var(--gold); }
+#supplyNum { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+#moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; font-size: 15px; }
+#moves div { padding: 9px 4px; border-radius: 10px; background: var(--panel); color: var(--muted); }
+#moves .ready { background: #3a3426; color: var(--gold); }
+#msg2 { bottom: auto; top: 10px; transform: rotate(180deg); color: var(--ice); }
+/* Two players: the usual readouts go, and each end of the screen gets its own, facing its own player. */
+.end { display: none; }
+#app.versus { display: flex; max-width: none; }
+#app.versus #hud, #app.versus #bar, #app.versus #supply, #app.versus #moves { display: none; }
+#app.versus .end { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; width: 100%; max-width: 700px; margin: 0 auto; }
+#end2, .flip { transform: rotate(180deg); }
+.end .num { font: 400 30px/1 var(--display); font-variant-numeric: tabular-nums; min-width: 78px; }
+.end .secs { text-align: right; }
+.end .secs.low { color: var(--berry); }
+.end .row { display: flex; align-items: center; gap: 10px; }
+.end .row b { min-width: 62px; text-align: right; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.end .track { flex: 1; height: 12px; border-radius: 6px; background: var(--panel); overflow: hidden; }
+.end .track i { display: block; height: 100%; width: 0; }
+.end .can { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--muted); margin-top: 5px; }
+.end .ready { color: var(--text); font-weight: 900; }
+#end1 .num:first-child { color: var(--gold); } #end1 i { background: var(--gold); }
+#end2 .num:first-child { color: var(--ice); }  #end2 i { background: var(--ice); }
+#toys { display: grid; gap: 8px; }
+#card #toys button { display: flex; align-items: center; gap: 14px; text-align: left; background: var(--night); color: var(--text); font: 700 15px/1.3 var(--body); padding: 8px 12px; border: 1px solid var(--line); }
+#toys canvas { width: 42px; height: 42px; flex: none; }
+.side { text-align: center; display: grid; gap: 6px; padding: 8px 0; }
+#card button.second { background: var(--night); color: var(--text); border: 1px solid var(--line); }
+#tiny { width: 120px; height: 120px; border-radius: 8px; flex: none; }
+#card a { color: var(--gold); font-weight: 900; font-size: 17px; }
+#slots { display: flex; justify-content: center; gap: 10px; }
+#slots span { width: 62px; height: 70px; border-radius: 10px; background: var(--night); border: 2px solid var(--line); display: grid; place-items: center; font: 400 38px/1 var(--display); color: var(--gold); }
+#slots span.now { border-color: var(--gold); }
+#keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+#card #keys button { padding: 0; height: 44px; font-size: 18px; background: var(--night); color: var(--text); border: 1px solid var(--line); }
+#card #keys .wide { grid-column: span 2; font-size: 15px; }
+#card #keys .wide:last-child:not(:nth-child(27)) { grid-column: 1 / -1; }
+#card button:disabled { opacity: .4; }
+#scores { border-collapse: collapse; width: 100%; font-size: 16px; font-variant-numeric: tabular-nums; }
+#scores td { padding: 5px 4px; border-bottom: 1px solid var(--line); }
+#scores td:nth-child(2) { font-family: var(--display); letter-spacing: 1px; }
+#scores td:nth-child(3) { text-align: right; font-weight: 900; }
+#scores td:nth-child(4) { color: var(--muted); font-size: 13px; padding-left: 12px; }
+#scores .me td { color: var(--gold); }
+button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (min-width: 700px) and (min-height: 600px) {
+  #hud .num { font-size: 32px; }
+  #hud .lab, #supply, #rival { font-size: 16px; }
+  #moves { font-size: 18px; }
+  .end .can { font-size: 19px !important; }
+  .end .row b { font-size: 22px !important; min-width: 92px !important; }
+  .end .num { font-size: 40px !important; min-width: 104px !important; }
+  .msg { font-size: 24px; }
+}
+@media (orientation: landscape) and (min-width: 700px) {
+  #app { max-width: 1180px; display: grid; grid-template-columns: 1fr 290px; grid-template-rows: auto auto auto 1fr; gap: 14px 20px; }
+  #stage { grid-column: 1; grid-row: 1 / -1; }
+  #hud, #bar, #supply, #moves { grid-column: 2; }
+  #hud { flex-wrap: wrap; }
+  #right { width: 100%; justify-content: space-between; text-align: left; }
+  #moves { grid-template-columns: 1fr; align-content: start; }
+}
+#overlay { position: fixed; inset: 0; display: flex; padding: 16px; background: rgba(8, 14, 25, .5); overflow-y: auto; }
+#overlay[hidden] { display: none; }
+#card { margin: auto; width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+#card h1 { font: 400 29px/1.1 var(--display); text-wrap: balance; }
+#card p, #card li { font-size: 16px; line-height: 1.4; }
+#card ul { padding-left: 20px; display: grid; gap: 6px; }
+#card .big { font: 400 40px/1 var(--display); color: var(--gold); }
+#toy { display: flex; gap: 14px; align-items: center; background: var(--night); border-radius: 10px; padding: 12px; }
+#toy canvas { width: 66px; height: 66px; flex: none; }
+#card .dim { color: var(--muted); font-size: 14px; }
+#card button { background: var(--gold); color: #241a04; border: 0; border-radius: 10px; padding: 14px; font: 900 18px var(--body); }
+.g { color: var(--gold); font-weight: 900; } .b { color: var(--ice); font-weight: 900; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="end" id="end2"></div>
+  <div id="hud">
+    <div><div class="lab" id="roundLab">Round 1</div><div class="num" id="score">0</div></div>
+    <div id="clock"><div class="lab">Seconds</div><div class="num" id="time">60</div></div>
+    <div id="right"><div><div class="lab">Against</div><div class="b" id="rival">The Dog</div></div><button id="mute" type="button">Sound on</button></div>
+  </div>
+  <div id="bar" role="img" aria-label="Share of the board held by each side"><i id="barP"></i><i id="barN"></i><i id="barR"></i></div>
+  <div id="stage"><canvas id="board"></canvas><div class="msg" id="msg1" role="status"></div><div class="msg" id="msg2"></div></div>
+  <div id="supply"><span id="bulbLab">Bulbs</span><div class="track"><div id="supplyFill"></div></div><span id="supplyNum"></span></div>
+  <div id="moves"><div id="can-elf"><b>Swipe</b> for an elf, 5</div><div id="can-toy"><b>Tap</b> for <span id="toyName">an uncle, 10</span></div></div>
+  <div class="end" id="end1"></div>
+</div>
+<!-- Only seen where scripts don't run, such as an iPhone file preview. The game replaces it straight away. -->
+<div id="overlay"><div id="card"><h1>Nearly there!</h1><p>This is only a preview, so the lights can't switch on. Open the game's web link in Safari to play.</p></div></div>
+
+<script>
+"use strict";
+
+/* ===== THINGS TO FIDDLE WITH ============================================ */
+const W = 26, H = 34;            // board size in squares, the same on every device so scores are fair
+const HOME = 3;                  // rows at each end that can never be stolen
+const ROUND_SECONDS = 60;
+const SLOWEST = 4, FASTEST = 14; // generations of Life per second at the start and end of a round
+const MAX_BULBS = 20, START_BULBS = 10, BULBS_PER_SECOND = 1.6;
+const FINALE_SECONDS = 10;       // bulbs refill twice as fast at the end
+const BAUBLE_EVERY = 6, MAX_BAUBLES = 3, SPLASH = 4, STEAL_POINTS = 2, TRAP_POINTS = 20;
+const SHIELD = 2;                // squares protected on every side of a present
+const TRIP = 2, SNUFF = 4;       // how close an enemy bulb sets off a blinker, and how far it snuffs them out
+
+// Cells are [across, down] from where you touch. Written for the player, who attacks UP the board.
+// reach = how many squares around it turn your colour straight away.
+const ELF =       { key: "elf",       cost: 5,  reach: 1, a: "an elf",      cells: [[-1,-1],[0,-1],[1,-1],[1,0],[0,1]] };                     // the glider
+const UNCLE =     { key: "uncle",     cost: 10, reach: 1, a: "an uncle",    does: "Uncles explode.",                          cells: [[0,-1],[1,-1],[-1,0],[0,0],[0,1]] };   // the R-pentomino
+const BLINKER =   { key: "blinker",   cost: 3,  reach: 1, a: "a blinker",   does: "Blinkers snuff out the first enemy to come near.", cells: [[-1,0],[0,0],[1,0]] };
+const PRESENT =   { key: "present",   cost: 3,  reach: 2, a: "a present",   does: "Presents stop the ground around them being stolen.", cells: [[0,0],[1,0],[0,1],[1,1]] };      // the block
+const SLEIGH =    { key: "sleigh",    cost: 7,  reach: 1, a: "a sleigh",    does: "Sleighs fly straight ahead, twice as fast as elves.", cells: [[1,-1],[1,2],[0,-2],[-1,-2],[-1,2],[-2,-2],[-2,-1],[-2,0],[-2,1]] };   // the lightweight spaceship
+const SNOWFLAKE = { key: "snowflake", cost: 18, reach: 0, a: "a snowflake", does: "Snowflakes are huge and keep on pulsing.", cells: [] };     // the pulsar
+for (const a of [-4, -3, -2, 2, 3, 4]) for (const b of [-6, -1, 1, 6]) SNOWFLAKE.cells.push([a, b], [b, a]);
+
+// Swap these for real relatives! toy = what a tap drops in that level, for both sides. rate = bulbs per second.
+// likes = how keen each is on [elves, the toy]. skill = how often they aim properly (0 to 1).
+const RIVALS = [
+  { name: "The Dog",       toy: UNCLE,     says: "Has no plan. Mostly here for the pigs in blankets.", rate: 1.1, skill: 0.1, likes: [3, 1] },
+  { name: "Little Cousin", toy: BLINKER,   says: "Full of selection box. Sends elves, endlessly.",     rate: 1.3, skill: 0.5, likes: [6, 1] },
+  { name: "Grandma",       toy: PRESENT,   says: "Was here first and is not moving.",                  rate: 1.5, skill: 0.7, likes: [1, 1] },
+  { name: "Uncle",         toy: SLEIGH,    says: "Three sherries in. Should not be driving.",          rate: 1.7, skill: 0.8, likes: [1, 2] },
+  { name: "The In-Laws",   toy: SNOWFLAKE, says: "Organised. Laminated a plan in October.",            rate: 1.8, skill: 1.0, likes: [2, 1] },
+];
+const RANKS = [
+  [0, "Blown Fuse"], [800, "One Dead Bulb"], [2500, "Tangled in the Loft"], [5000, "Tasteful Porch"],
+  [9000, "Visible from Space"], [15000, "Neighbours Have Complained"], [25000, "Blackpool Illuminations"],
+];
+
+/* ===== THE GAME ITSELF (no drawing in here) ============================= */
+const GOLD = 1, ICE = 2;
+
+function rivalFor(round) {
+  const base = RIVALS[(round - 1) % RIVALS.length];
+  const lap = Math.floor((round - 1) / RIVALS.length);
+  return { ...base, name: lap ? `${base.name} (again)` : base.name, rate: base.rate + lap * 0.6, skill: Math.min(1, base.skill + lap * 0.3) };
+}
+
+class Game {
+  constructor(round, rival) {
+    this.round = round;
+    this.rival = rival;
+    this.bulb = new Uint8Array(W * H);   // who owns the live bulb here, 0 = unlit
+    this.land = new Uint8Array(W * H);   // who owns the ground here
+    this.baubles = [];
+    this.events = [];                    // things the screen and speakers should react to
+    this.supply = [0, START_BULBS, rival.human ? START_BULBS : START_BULBS * 0.6];
+    this.next = [null, null, null];      // which pattern each computer player is saving up for
+    this.gadgets = [];                   // working presents (shields) and blinkers (traps)
+    this.shield = new Uint8Array(W * H); // whose presents protect this square
+    this.hung = 0;                       // baubles so far this round
+    this.time = ROUND_SECONDS;
+    this.genClock = 0;
+    this.baubleClock = BAUBLE_EVERY - 2;
+    this.points = [0, 0, 0];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (y < 10) this.land[y * W + x] = ICE;
+      if (y >= H - 10) this.land[y * W + x] = GOLD;
+    }
+  }
+  wrap(x) { return (x + W) % W; }        // left and right edges join up
+  claim(x, y, who) {
+    if (y < 0 || y >= H) return false;
+    if (y < HOME && who === GOLD) return false;
+    if (y >= H - HOME && who === ICE) return false;
+    const i = y * W + this.wrap(x);
+    const stolen = this.land[i] !== 0 && this.land[i] !== who;
+    if (stolen && this.shield[i] === this.land[i]) return false;
+    this.land[i] = who;
+    return stolen;
+  }
+  // Which way something faces. Elves head forwards and towards the middle unless you aim them.
+  facing(x, who) { return { h: x < W / 2 ? 1 : -1, v: who === GOLD ? -1 : 1 }; }
+  cellsFor(p, x, y, who, dir) {
+    const d = dir || this.facing(x, who);
+    if (p === SNOWFLAKE) y = Math.max(7, Math.min(H - 8, y));   // keep all of it on the board
+    return p.cells.map(([dx, dy]) => [this.wrap(x + dx * d.h), y - dy * d.v]).filter(c => c[1] >= 0 && c[1] < H);
+  }
+  income(who) { return (who === GOLD ? BULBS_PER_SECOND : this.rival.rate) * (this.time <= FINALE_SECONDS ? 2 : 1); }
+  canDrop(x, y, who) { return y >= 0 && y < H && this.land[y * W + this.wrap(x)] === who; }
+  drop(p, x, y, who, dir) {
+    if (!this.canDrop(x, y, who)) return "ground";
+    if (this.supply[who] < p.cost) return "bulbs";
+    this.supply[who] -= p.cost;
+    const cells = this.cellsFor(p, x, y, who, dir);
+    const near = (r, f) => { for (const [cx, cy] of cells) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (cy + dy >= 0 && cy + dy < H) f(this.wrap(cx + dx), cy + dy); };
+    near(1, (cx, cy) => { this.bulb[cy * W + cx] = 0; });   // sweep away clutter so drops always work
+    near(p.reach, (cx, cy) => this.claim(cx, cy, who));
+    for (const [cx, cy] of cells) this.bulb[cy * W + cx] = who;
+    if (p === PRESENT && cells.length === 4) this.gadgets.push({ kind: PRESENT, who, x: Math.min(...cells.map(c => c[0])) === 0 && cells.some(c => c[0] === W - 1) ? W - 1 : Math.min(...cells.map(c => c[0])), y: Math.min(...cells.map(c => c[1])) });
+    if (p === BLINKER) this.gadgets.push({ kind: BLINKER, who, x, y });
+    this.checkGadgets();
+    this.events.push({ type: "drop", who, p });
+    return "ok";
+  }
+  // Presents work until a bulb is knocked out. Blinkers go off once, when an enemy bulb comes close.
+  checkGadgets() {
+    const lit = (x, y, who) => this.bulb[y * W + this.wrap(x)] === who;
+    this.gadgets = this.gadgets.filter(g => g.kind === PRESENT
+      ? lit(g.x, g.y, g.who) && lit(g.x + 1, g.y, g.who) && lit(g.x, g.y + 1, g.who) && lit(g.x + 1, g.y + 1, g.who)
+      : lit(g.x, g.y, g.who));
+    this.gadgets = this.gadgets.filter(g => g.kind === PRESENT || !this.spring(g));
+    this.shield.fill(0);
+    for (const g of this.gadgets) {
+      if (g.kind !== PRESENT) continue;
+      for (let dy = -SHIELD; dy <= SHIELD + 1; dy++) for (let dx = -SHIELD; dx <= SHIELD + 1; dx++) {
+        const y = g.y + dy, i = y * W + this.wrap(g.x + dx);
+        if (y >= 0 && y < H && this.land[i] === g.who) this.shield[i] = g.who;
+      }
+    }
+  }
+  spring(g) {
+    const foe = 3 - g.who, around = (r, f) => {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (g.y + dy >= 0 && g.y + dy < H) f((g.y + dy) * W + this.wrap(g.x + dx), dx, dy);
+    };
+    let tripped = false;
+    around(TRIP, i => { if (this.bulb[i] === foe) tripped = true; });
+    if (!tripped) return false;
+    around(SNUFF, i => { if (this.bulb[i] === foe) this.bulb[i] = 0; });
+    around(TRIP, (i, dx, dy) => this.claim(g.x + dx, g.y + dy, g.who));
+    around(1, i => { if (this.bulb[i] === g.who) this.bulb[i] = 0; });
+    this.points[g.who] += TRAP_POINTS * this.round;
+    this.events.push({ type: "trap", who: g.who, x: g.x, y: g.y });
+    return true;
+  }
+  // Conway's rules. A new bulb takes the colour most of its three parents had.
+  generation() {
+    const now = this.bulb, then = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let gold = 0, ice = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= H) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const c = now[yy * W + this.wrap(x + dx)];
+          if (c === GOLD) gold++; else if (c === ICE) ice++;
+        }
+      }
+      const i = y * W + x, n = gold + ice;
+      if (now[i]) { if (n === 2 || n === 3) then[i] = now[i]; }
+      else if (n === 3) {
+        then[i] = gold > ice ? GOLD : ICE;
+        if (this.claim(x, y, then[i])) this.points[then[i]] += STEAL_POINTS * this.round;
+      }
+    }
+    this.bulb = then;
+    this.checkGadgets();
+    this.baubles = this.baubles.filter(b => !this.tryBauble(b));
+  }
+  tryBauble(b) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const who = this.bulb[(b.y + dy) * W + this.wrap(b.x + dx)];
+      if (!who) continue;
+      // Burst! Everything in the circle turns your colour and enemy lights in it go out.
+      for (let ry = -SPLASH; ry <= SPLASH; ry++) for (let rx = -SPLASH; rx <= SPLASH; rx++) {
+        if (rx * rx + ry * ry > SPLASH * SPLASH + 1) continue;
+        const i = (b.y + ry) * W + this.wrap(b.x + rx);
+        if (this.bulb[i] === 3 - who) this.bulb[i] = 0;
+        this.claim(b.x + rx, b.y + ry, who);
+      }
+      this.events.push({ type: "bauble", who, x: b.x, y: b.y });
+      return true;
+    }
+    return false;
+  }
+  count() {
+    let gold = 0, ice = 0;
+    for (const o of this.land) { if (o === GOLD) gold++; else if (o === ICE) ice++; }
+    return { gold, ice };
+  }
+  // Somewhere to launch an elf so that its diagonal runs through the target, or null.
+  launchAt(tx, ty, who) {
+    const v = who === GOLD ? -1 : 1, spots = [];
+    for (let d = 3; d < H && spots.length < 3; d++) for (const h of [1, -1]) {
+      const x = this.wrap(tx - h * d + W * 2), y = ty - v * d;
+      if (y >= 1 && y < H - 1 && this.canDrop(x, y, who)) spots.push({ x, y, dir: { h, v } });
+    }
+    return spots.length ? spots[Math.floor(Math.random() * spots.length)] : null;
+  }
+  // In the way of an enemy bulb, preferring ones already over our ground. Null if there's nowhere.
+  trapSpot(who) {
+    const foe = 3 - who, back = who === GOLD ? 4 : -4, all = [], close = [];
+    for (let i = 0; i < W * H; i++) if (this.bulb[i] === foe) { all.push(i); if (this.land[i] !== foe) close.push(i); }
+    const from = close.length ? close : all;
+    if (!from.length) return null;
+    const t = from[Math.floor(Math.random() * from.length)], x = t % W, y = Math.floor(t / W) + back;
+    return this.canDrop(x, y, who) ? { x, y } : null;
+  }
+  // The best of a few random spots: lots of unprotected ground, near the front.
+  shieldSpot(who) {
+    let best = null, value = 0;
+    for (let n = 0; n < 12; n++) {
+      const x = Math.floor(Math.random() * W), y = 3 + Math.floor(Math.random() * (H - 7));
+      if (!this.canDrop(x, y, who) || this.shield[y * W + x]) continue;
+      const v = who === GOLD ? H - y : y;
+      if (v > value) { value = v; best = { x, y }; }
+    }
+    return best;
+  }
+  // A computer player: picks something it fancies, saves up, then drops it.
+  think(who, style) {
+    if (!this.next[who]) this.next[who] = { k: Math.random() * (style.likes[0] + style.likes[1]) < style.likes[0] ? ELF : this.rival.toy, spare: Math.random() * 2 };
+    const { k, spare } = this.next[who];
+    if (this.supply[who] < k.cost + spare) return;
+    this.next[who] = null;
+    const clever = Math.random() < style.skill, x = Math.floor(Math.random() * W), mine = [];
+    let spot = null;
+    if (clever && k === ELF) {
+      const b = this.baubles[Math.floor(Math.random() * this.baubles.length)];
+      spot = b ? this.launchAt(b.x, b.y, who) : this.launchAt(x, who === GOLD ? 8 : H - 9, who);
+    }
+    if (clever && k === BLINKER) spot = this.trapSpot(who);
+    if (clever && k === PRESENT) spot = this.shieldSpot(who);
+    if (!spot) {
+      for (let y = 1; y < H - 1; y++) if (this.canDrop(x, y, who)) mine.push(y);   // home rows mean there is always some
+      if (who === GOLD) mine.reverse();  // now the front line is last
+      const back = clever ? Math.min(mine.length - 1, Math.floor(Math.random() * 3)) : Math.floor(Math.random() * mine.length);
+      spot = { x, y: mine[mine.length - 1 - back] };
+    }
+    this.drop(k, spot.x, spot.y, who, spot.dir);
+  }
+  speed() { return SLOWEST + (FASTEST - SLOWEST) * (1 - this.time / ROUND_SECONDS); }   // builds steadily
+  // autopilot: a style for the gold side, used by the title screen and for balance testing
+  tick(dt, autopilot) {
+    this.time = Math.max(0, this.time - dt);
+    this.supply[GOLD] = Math.min(MAX_BULBS, this.supply[GOLD] + this.income(GOLD) * dt);
+    this.supply[ICE] = Math.min(MAX_BULBS, this.supply[ICE] + this.income(ICE) * dt);
+    if (!this.rival.human) this.think(ICE, this.rival);
+    if (autopilot) this.think(GOLD, autopilot);
+    this.baubleClock += dt;
+    if (this.baubleClock >= BAUBLE_EVERY && this.baubles.length < MAX_BAUBLES) {
+      this.baubleClock = 0;
+      if (++this.hung === 1) this.events.push({ type: "hung" });
+      this.baubles.push({ x: 1 + Math.floor(Math.random() * (W - 2)), y: 10 + Math.floor(Math.random() * (H - 20)) });
+    }
+    this.genClock += dt * this.speed();
+    while (this.genClock >= 1) { this.genClock--; this.generation(); }
+  }
+}
+
+/* ===== SOUND ============================================================ */
+let audio = null, muted = false;
+function wakeAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { console.warn("No Web Audio in this browser, playing silently"); return; }
+  if (!audio) audio = new AC();
+  if (audio.state !== "running") audio.resume().catch(e => console.warn("Could not start sound:", e));
+}
+function bell(freq, when = 0, vol = 0.12) {
+  if (muted || !audio) return;
+  const t = audio.currentTime + when;
+  for (const [mult, v] of [[1, 1], [2.76, 0.3]]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "sine"; o.frequency.value = freq * mult;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * v, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7 / mult);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 0.8);
+  }
+}
+const tune = (notes, gap = 0.11) => notes.forEach((n, i) => bell(n, i * gap));
+const DROP_NOTES = { elf: [784, 988], uncle: [330, 277, 392, 233], blinker: [1175], present: [392, 494], sleigh: [659, 784, 988, 1319], snowflake: [523, 659, 784, 988, 1175] };
+
+/* ===== SCREEN =========================================================== */
+const $ = id => document.getElementById(id);
+const canvas = $("board"), ctx = canvas.getContext("2d");
+const RGB = { [GOLD]: "255,194,71", [ICE]: "98,200,255" };
+const glow = new Float32Array(W * H), lastOwner = new Uint8Array(W * H);
+let cell = 14, sprites = {}, pops = [], bursts = [];
+
+// Gold bulbs are round and blue ones are diamonds, so colour is never the only clue.
+function shape(c, x, y, r, who) {
+  c.beginPath();
+  if (who === GOLD) c.arc(x, y, r, 0, 7);
+  else { c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.2, y); c.lineTo(x, y + r * 1.2); c.lineTo(x - r * 1.2, y); c.closePath(); }
+  c.fill();
+}
+function makeSprite(who) {
+  const s = document.createElement("canvas"), size = cell * 3;
+  s.width = s.height = size;
+  const c = s.getContext("2d"), m = size / 2;
+  const halo = c.createRadialGradient(m, m, 0, m, m, m);
+  halo.addColorStop(0, `rgba(${RGB[who]},.65)`); halo.addColorStop(1, `rgba(${RGB[who]},0)`);
+  c.fillStyle = halo; c.fillRect(0, 0, size, size);
+  c.fillStyle = `rgb(${RGB[who]})`;
+  shape(c, m, m, cell * 0.42, who);
+  c.fillStyle = "rgba(255,255,255,.85)";
+  shape(c, m, m, cell * 0.17, who);
+  return s;
+}
+function resize() {
+  const dpr = Math.min(3, window.devicePixelRatio || 1), box = $("stage");
+  const css = Math.max(4, Math.min(box.clientWidth / W, box.clientHeight / H));
+  cell = Math.floor(css * dpr);
+  canvas.width = cell * W; canvas.height = cell * H;
+  canvas.style.width = canvas.width / dpr + "px"; canvas.style.height = canvas.height / dpr + "px";
+  sprites = { [GOLD]: makeSprite(GOLD), [ICE]: makeSprite(ICE) };
+}
+
+function draw(dt) {
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#0b1422"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < W * H; i++) {
+    const x = (i % W) * cell, y = Math.floor(i / W) * cell, o = game.land[i];
+    ctx.fillStyle = o ? `rgba(${RGB[o]},.24)` : "rgba(255,255,255,.035)";
+    ctx.fillRect(x + 1, y + 1, cell - 1, cell - 1);
+    if (game.bulb[i]) lastOwner[i] = game.bulb[i];
+    const want = game.bulb[i] ? 1 : 0;
+    glow[i] += (want - glow[i]) * Math.min(1, dt * (want ? 22 : 9));
+  }
+  for (const g of game.gadgets) {
+    ctx.strokeStyle = `rgba(${RGB[g.who]},.85)`; ctx.lineWidth = Math.max(1.5, cell / 9);
+    for (const off of [-W, 0, W]) {      // drawn again past each edge, because the sides join up
+      if (g.kind === PRESENT) ctx.strokeRect((g.x - SHIELD + off) * cell + 1, (g.y - SHIELD) * cell + 1, cell * (SHIELD * 2 + 2) - 1, cell * (SHIELD * 2 + 2) - 1);
+      else {
+        ctx.setLineDash([cell * .35, cell * .35]);
+        ctx.beginPath(); ctx.arc((g.x + .5 + off) * cell, (g.y + .5) * cell, cell * 2.4, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    if (glow[i] < 0.03) continue;
+    ctx.globalAlpha = glow[i];
+    ctx.drawImage(sprites[lastOwner[i]], ((i % W) - 1) * cell, (Math.floor(i / W) - 1) * cell);
+  }
+  ctx.globalAlpha = 1;
+  for (const b of game.baubles) {
+    const x = (b.x + .5) * cell, y = (b.y + .5) * cell, r = cell * (1 + .1 * Math.sin(performance.now() / 180));
+    ctx.fillStyle = "#e8ddc4"; ctx.fillRect(x - cell * .25, y - r - cell * .3, cell * .5, cell * .5);
+    ctx.fillStyle = "#ff5d6c"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.beginPath(); ctx.arc(x - r * .35, y - r * .35, r * .24, 0, 7); ctx.fill();
+  }
+  bursts = bursts.filter(b => (b.age += dt) < 0.6);
+  for (const b of bursts) {
+    const t = b.age / 0.6;
+    for (const off of [-W, 0, W]) {
+      ctx.beginPath(); ctx.arc((b.x + .5 + off) * cell, (b.y + .5) * cell, cell * (1 + t * (SPLASH + .5)), 0, 7);
+      ctx.fillStyle = `rgba(${RGB[b.who]},${.6 * (1 - t)})`; ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${1 - t})`; ctx.lineWidth = cell * .4; ctx.stroke();
+    }
+  }
+  if (playing()) for (const a of aims.values()) {
+    const p = a.dir ? ELF : game.rival.toy, ok = game.canDrop(a.x, a.y, a.who) && game.supply[a.who] >= p.cost;
+    ctx.strokeStyle = ctx.fillStyle = ok ? "#fff" : "#ff5d6c"; ctx.lineWidth = Math.max(2, cell / 8);
+    if (a.dir) {                         // dots show where the elf will march
+      for (let n = 2; n < H; n++) {
+        const y = a.y + a.dir.v * n, x = game.wrap(a.x + a.dir.h * n + W * 2);
+        if (y < 0 || y >= H) break;
+        ctx.beginPath(); ctx.arc((x + .5) * cell, (y + .5) * cell, cell * .16, 0, 7); ctx.fill();
+      }
+    }
+    for (const [x, y] of game.cellsFor(p, a.x, a.y, a.who, a.dir)) ctx.strokeRect(x * cell + 2, y * cell + 2, cell - 3, cell - 3);
+  }
+  ctx.textAlign = "center"; ctx.font = `900 ${cell * 1.4}px "Nunito Sans", sans-serif`;
+  pops = pops.filter(p => (p.age += dt) < 1);
+  for (const p of pops) {
+    const flip = mode === "versus" && p.who === ICE ? -1 : 1;   // facing whoever earned it
+    ctx.save();
+    ctx.globalAlpha = 1 - p.age; ctx.fillStyle = p.who === GOLD ? "#fff" : "#62c8ff";
+    ctx.translate(Math.max(3, Math.min(W - 3, p.x)) * cell, (p.y - p.age * 2.5 * flip) * cell); ctx.scale(flip, flip);
+    ctx.fillText(p.text, 0, 0);
+    ctx.restore();
+  }
+  if (mode === "versus" && countdown > 0) {
+    ctx.fillStyle = "#f6efe0"; ctx.font = `400 ${cell * 5}px Chango, sans-serif`; ctx.textBaseline = "middle";
+    for (const flip of [1, -1]) {
+      ctx.save(); ctx.translate(canvas.width / 2, canvas.height / 2 + flip * cell * 3.5); ctx.scale(flip, flip);
+      ctx.fillText(Math.ceil(countdown), 0, 0); ctx.restore();
+    }
+    ctx.textBaseline = "alphabetic";
+  }
+  ctx.globalAlpha = 1;
+}
+
+for (const who of [GOLD, ICE]) $("end" + who).innerHTML =
+  `<div class="num" id="sq${who}"></div><div><div class="row"><div class="track"><i id="fill${who}"></i></div><b id="bulbs${who}"></b></div><div class="can"><span id="elf${who}"></span><span id="toy${who}"></span></div></div><div class="num secs" id="secs${who}"></div>`;
+
+function hudVersus() {
+  const n = game.count(), toy = game.rival.toy;
+  for (const who of [GOLD, ICE]) {
+    $("sq" + who).textContent = who === GOLD ? n.gold : n.ice;
+    $("fill" + who).style.width = game.supply[who] / MAX_BULBS * 100 + "%";
+    $("bulbs" + who).textContent = `${Math.floor(game.supply[who])} bulbs`;
+    $("secs" + who).textContent = Math.ceil(game.time);
+    $("secs" + who).classList.toggle("low", game.time <= 10);
+    $("elf" + who).textContent = `Swipe: elf, ${ELF.cost}`;
+    $("toy" + who).textContent = `Tap: ${toy.key}, ${toy.cost}`;
+    $("elf" + who).classList.toggle("ready", game.supply[who] >= ELF.cost);
+    $("toy" + who).classList.toggle("ready", game.supply[who] >= toy.cost);
+  }
+}
+
+function hud() {
+  if (mode === "versus") { hudVersus(); return; }
+  const { gold, ice } = game.count();
+  $("score").textContent = (mode === "title" ? 0 : total + game.points[GOLD]).toLocaleString("en-GB");
+  $("time").textContent = Math.ceil(game.time);
+  $("bulbLab").textContent = game.time <= FINALE_SECONDS ? "Double bulbs!" : "Bulbs";
+  $("clock").classList.toggle("low", game.time <= 10 && mode === "play");
+  $("barP").style.width = gold / (W * H) * 100 + "%";
+  $("barR").style.width = ice / (W * H) * 100 + "%";
+  $("supplyFill").style.width = game.supply[GOLD] / MAX_BULBS * 100 + "%";
+  $("supplyNum").textContent = `${Math.floor(game.supply[GOLD])} of ${MAX_BULBS}`;
+  const toy = game.rival.toy;
+  $("toyName").textContent = `${toy.a}, ${toy.cost}`;
+  $("can-elf").classList.toggle("ready", game.supply[GOLD] >= ELF.cost);
+  $("can-toy").classList.toggle("ready", game.supply[GOLD] >= toy.cost);
+}
+
+const msgTimers = [0, 0, 0];
+// Player 2's messages appear upside down at the far end. Leave who out to tell everyone playing.
+function say(text, who) {
+  for (const w of who ? [who] : mode === "versus" ? [GOLD, ICE] : [GOLD]) {
+    const m = $("msg" + w);
+    m.textContent = text; m.classList.add("on");
+    clearTimeout(msgTimers[w]); msgTimers[w] = setTimeout(() => m.classList.remove("on"), 1300);
+  }
+}
+
+/* ===== INPUT ============================================================ */
+const aims = new Map();          // one per finger: who it belongs to, where it went down, which way it has swiped
+const playing = () => mode === "play" || (mode === "versus" && countdown <= 0);
+function toCell(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) / r.width * W))), y: Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) / r.height * H))) };
+}
+canvas.addEventListener("pointerdown", e => {
+  if (!playing()) return;
+  e.preventDefault(); wakeAudio(); canvas.setPointerCapture(e.pointerId);
+  const a = toCell(e);
+  // With two players, the ground you touch says who you are. On empty ground it's whoever is nearer.
+  a.who = mode === "play" ? GOLD : game.land[a.y * W + a.x] || (a.y >= H / 2 ? GOLD : ICE);
+  a.px = e.clientX; a.py = e.clientY;
+  aims.set(e.pointerId, a);
+});
+// A swipe sends an elf that way. A tap without moving drops this level's toy.
+canvas.addEventListener("pointermove", e => {
+  const a = aims.get(e.pointerId);
+  if (!a) return;
+  const dx = e.clientX - a.px, dy = e.clientY - a.py, fwd = a.who === GOLD ? -1 : 1;
+  a.dir = Math.hypot(dx, dy) < 14 ? null : { h: dx >= 0 ? 1 : -1, v: dy * fwd < -14 ? -fwd : fwd };
+});
+canvas.addEventListener("pointercancel", e => { aims.delete(e.pointerId); });
+canvas.addEventListener("pointerup", e => {
+  const a = aims.get(e.pointerId);
+  aims.delete(e.pointerId);
+  if (!a || !playing()) return;
+  const p = a.dir ? ELF : game.rival.toy, result = game.drop(p, a.x, a.y, a.who, a.dir);
+  if (result === "ground") { say(`Start on your ${a.who === GOLD ? "gold" : "blue"} ground`, a.who); bell(160); }
+  if (result === "bulbs") { say(`You need ${p.cost} bulbs for ${p.a}`, a.who); bell(160); }
+});
+$("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "Sound off" : "Sound on"; if (!muted) wakeAudio(); });
+
+/* ===== ROUNDS AND SCORES ================================================ */
+const DEMO = { likes: [2, 1], skill: 1 };
+const demoGame = () => new Game(1, { ...RIVALS[0], ...DEMO, rate: BULBS_PER_SECOND });
+let countdown = 0, wins = [0, 0, 0], mode = "title", total = 0, round = 1, game = demoGame();
+let best = 0;
+try { best = Number(localStorage.getItem("fairy-lights-best")) || 0; }
+catch (e) { console.warn("Best score could not be loaded:", e); }
+
+/* ----- the high score table. Phones are for practice; the table lives on the iPad ----- */
+const OFFICIAL = Math.min(screen.width, screen.height) >= 700;   // iPads and computers, not phones
+const TABLE_SIZE = 10, TABLE_KEY = "fairy-lights-table";
+let table = [], lastInitials = "";
+if (OFFICIAL) loadTable();
+
+function loadTable() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(TABLE_KEY);
+    if (!raw) return;
+    const rows = JSON.parse(raw);
+    table = rows.filter(r => r && /^[A-Z]{1,3}$/.test(r.name) && Number.isFinite(r.score)).slice(0, TABLE_SIZE);
+    if (table.length !== rows.length) console.warn(`High score table: skipped ${rows.length - table.length} unreadable rows of ${rows.length}`);
+  } catch (e) { console.warn("High score table could not be loaded, starting empty. Stored text was:", raw, e); }
+}
+function saveTable() {
+  try { localStorage.setItem(TABLE_KEY, JSON.stringify(table)); return true; }
+  catch (e) { console.warn(`High score table could not be saved (${table.length} rows):`, e); return false; }
+}
+const makesTheTable = score => OFFICIAL && score > 0 && (table.length < TABLE_SIZE || score > table[table.length - 1].score);
+
+function enterInitials(score, lostTo) {
+  const place = table.filter(r => r.score >= score).length + 1;
+  let name = "";
+  card(`<h1>${place === 1 ? "Top of the table!" : "You're on the table!"}</h1>
+    <p>${score.toLocaleString("en-GB")} puts you at number ${place}. Who are you?</p><div id="slots"><span></span><span></span><span></span></div><div id="keys"></div>`,
+    "Put me on the table", () => {
+      const row = { name, score, lostTo };
+      lastInitials = name;
+      table.splice(place - 1, 0, row);
+      table.length = Math.min(table.length, TABLE_SIZE);
+      showTable(row, saveTable());
+      tune([784, 988, 1175, 1568]);
+    });
+  const show = () => {
+    [...$("slots").children].forEach((c, i) => { c.textContent = name[i] || ""; c.classList.toggle("now", i === name.length); });
+    $("go").disabled = !name;
+  };
+  const key = (text, action, wide) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = text; if (wide) b.className = "wide";
+    b.addEventListener("click", () => { action(); show(); bell(880, 0, 0.05); });
+    $("keys").append(b);
+  };
+  for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") key(c, () => { if (name.length < 3) name += c; });
+  key("Delete", () => { name = name.slice(0, -1); }, true);
+  if (lastInitials) key(`${lastInitials} again`, () => { name = lastInitials; }, true);
+  show();
+}
+
+function showTable(mine, saved = true) {
+  card(`<h1>High scores</h1>${saved ? "" : "<p>This device won't store scores, so take a photo before you close the game.</p>"}<table id="scores"></table>`,
+    mine ? "Next player" : "Back", title);
+  if (!table.length) $("scores").outerHTML = "<p>Nobody yet. Somebody has to be first.</p>";
+  table.forEach((r, i) => {
+    const tr = $("scores").insertRow();
+    if (r === mine) tr.className = "me";
+    for (const text of [i + 1, r.name, r.score.toLocaleString("en-GB"), r.lostTo ? `lost to ${r.lostTo}` : ""]) tr.insertCell().textContent = text;
+  });
+  if (table.length && !mine) {
+    extraButton("Clear the table", () => {
+      card(`<h1>Clear the table?</h1><p>This removes all ${table.length} scores for good.</p>`, "Keep the scores", () => showTable());
+      extraButton("Clear them all", () => { table = []; showTable(null, saveTable()); });
+    });
+  }
+}
+
+function card(html, button, action) {
+  $("card").innerHTML = html;
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "go"; b.textContent = button;
+  b.addEventListener("click", () => { wakeAudio(); action(); });
+  $("card").append(b);
+  $("overlay").hidden = false;
+}
+// People are still tapping madly when a round ends, so the buttons wait a second.
+function ignoreTaps() {
+  $("overlay").style.pointerEvents = "none";
+  setTimeout(() => { $("overlay").style.pointerEvents = ""; }, 1000);
+}
+function extraButton(text, action) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "second"; b.textContent = text;
+  b.addEventListener("click", () => { wakeAudio(); action(); });
+  $("card").append(b);
+}
+
+/* ----- about the Game of Life, with a tiny elf marching round and round ----- */
+function about() {
+  card(`<h1>How do the lights know what to do?</h1>
+    <div id="toy"><canvas id="tiny" width="240" height="240"></canvas><p>Nobody steers this elf. Every light just follows the same rules, over and over.</p></div>
+    <ul>
+      <li>A light with <b>2 or 3</b> lit neighbours stays on.</li>
+      <li>With fewer it's lonely, with more it's crowded, and it goes out.</li>
+      <li>A dark square with <b>exactly 3</b> lit neighbours lights up.</li>
+    </ul>
+    <p>That's the <b>Game of Life</b>, invented by the mathematician John Conway in 1970. From those tiny rules come things that march, pulse and explode.</p>
+    <p><a href="https://playgameoflife.com/" target="_blank" rel="noopener">Draw your own at playgameoflife.com</a></p>`, "Back", title);
+  const c = $("tiny"), x = c.getContext("2d"), n = 10, z = c.width / n;
+  let lit = new Set(["1,0", "2,1", "0,2", "1,2", "2,2"]);
+  const step = () => {
+    x.fillStyle = "#0b1422"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#ffc247";
+    const near = {};                     // how many lit neighbours each square has
+    for (const k of lit) {
+      const [a, b] = k.split(",").map(Number);
+      x.beginPath(); x.arc((a + .5) * z, (b + .5) * z, z * .4, 0, 7); x.fill();
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) {
+        const to = `${(a + dx + n) % n},${(b + dy + n) % n}`;
+        near[to] = (near[to] || 0) + 1;
+      }
+    }
+    lit = new Set(Object.keys(near).filter(k => near[k] === 3 || (near[k] === 2 && lit.has(k))));
+  };
+  step();
+  const timer = setInterval(() => { if (c.isConnected) step(); else clearInterval(timer); }, 350);
+}
+
+/* ----- two players, one screen ----- */
+function chooseToy() {
+  mode = "title";
+  $("app").classList.remove("versus");
+  card(`<h1>Two players</h1>
+    <p>Lay the screen flat and sit at opposite ends. <span class="g">Gold</span> starts at the bottom, <span class="b">blue</span> at the top.</p>
+    <p>You both swipe for elves. What should a tap drop?</p><div id="toys"></div>`, "Back", title);
+  $("go").className = "second";
+  for (const { toy } of RIVALS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = "toy-" + toy.key;
+    const t = document.createElement("span"); t.textContent = toy.does;
+    b.append(toyPicture(toy), t);
+    b.addEventListener("click", () => { wakeAudio(); startMatch(toy); });
+    $("toys").append(b);
+  }
+}
+function startMatch(toy) {
+  game = new Game(1, { name: "Blue", human: true, toy, rate: BULBS_PER_SECOND });
+  glow.fill(0); pops = []; bursts = []; aims.clear(); lastSecond = 99;
+  mode = "versus"; countdown = 3;
+  $("app").classList.add("versus");
+  $("overlay").hidden = true;
+  tune([523, 659, 784]);
+}
+function endMatch() {
+  const { gold, ice } = game.count(), winner = gold === ice ? 0 : gold > ice ? GOLD : ICE, toy = game.rival.toy;
+  mode = "over"; aims.clear(); ignoreTaps();
+  if (winner) wins[winner]++;
+  tune([523, 659, 784, 1047]);
+  const side = (who, mine) => `<div class="side${who === ICE ? " flip" : ""}"><h1 class="${who === GOLD ? "g" : "b"}">${!winner ? "Dead heat!" : winner === who ? "You win!" : "You lose!"}</h1>
+    <p>${mine} squares. Rounds won: ${wins[who]}</p></div>`;
+  card(side(ICE, ice), "Rematch", () => startMatch(toy));
+  extraButton("Change toy", chooseToy);
+  extraButton("Finish", () => { wins = [0, 0, 0]; title(); });
+  $("card").insertAdjacentHTML("beforeend", side(GOLD, gold));
+}
+
+function toyPicture(p) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), z = 132;
+  c.width = c.height = z;
+  const xs = p.cells.map(k => k[0]), ys = p.cells.map(k => k[1]);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const step = z / Math.max(5, Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1);
+  x.fillStyle = "#ffc247";
+  for (const [dx, dy] of p.cells) { x.beginPath(); x.arc(z / 2 + (dx - mx) * step, z / 2 + (dy - my) * step, step * .42, 0, 7); x.fill(); }
+  return c;
+}
+function newRun() { total = 0; round = 1; startRound(); }
+function startRound() {
+  game = new Game(round, rivalFor(round));
+  glow.fill(0); pops = []; bursts = []; aims.clear(); mode = "play";
+  $("roundLab").textContent = `Round ${round}`;
+  $("rival").textContent = game.rival.name;
+  $("overlay").hidden = true;
+  say(round === 1 ? "Swipe up from your gold ground" : game.rival.toy.does);
+  tune([523, 659, 784]);
+}
+function title() {
+  mode = "title";
+  if (game.rival.human) game = demoGame();
+  $("app").classList.remove("versus");
+  card(`<h1>Fairy Lights War</h1>
+    <p>Cover more ground than your rival in a minute. Start every move on your <span class="g">gold ground</span>.</p>
+    <ul>
+      <li><b>Swipe</b> to send an elf marching.</li>
+      <li><b>Tap</b> to drop an exploding uncle. You get a new toy every level.</li>
+      <li><b>Baubles</b> burst when your lights touch them, and splash the ground your colour.</li>
+      <li>The lights get faster and faster.</li>
+    </ul>
+    <p class="dim">${OFFICIAL
+      ? table.length ? `Score to beat: ${table[0].score.toLocaleString("en-GB")} by ${table[0].name}` : "The high score table is empty. Be the first."
+      : `Practice mode. ${best ? `Your best is ${best.toLocaleString("en-GB")}. ` : ""}The high score table lives on the iPad.`}</p>`,
+    "Switch on the lights", newRun);
+  if (OFFICIAL) extraButton("High scores", () => showTable());
+  extraButton("Two players, one screen", chooseToy);
+  extraButton("How do the lights work?", about);
+}
+function endRound() {
+  const { gold, ice } = game.count(), won = gold >= ice;
+  mode = "over"; aims.clear(); ignoreTaps();
+  total += game.points[GOLD] + gold * round; game.points[GOLD] = 0;
+  const sum = `<p><span class="g">You ${gold}</span> squares, <span class="b">${game.rival.name} ${ice}</span></p>`;
+  // Saved after every round, so closing the app between rounds doesn't lose a best score.
+  const isBest = total > best;
+  if (isBest) {
+    best = total;
+    try { localStorage.setItem("fairy-lights-best", String(best)); }
+    catch (e) { console.warn("Best score could not be saved:", best, e); }
+  }
+  if (won) {
+    tune([523, 659, 784, 1047]);
+    round++;
+    const next = rivalFor(round);
+    card(`<h1>You beat ${game.rival.name}!</h1>${sum}<div class="big">${total.toLocaleString("en-GB")}</div>
+      <p>Next: <span class="b">${next.name}</span>. ${next.says}</p><div id="toy"><p><b>Tap now drops ${next.toy.a}.</b> ${next.toy.does}</p></div><p class="dim">Points are worth ${round} times as much in round ${round}.</p>`,
+      `Face ${next.name}`, startRound);
+    $("toy").prepend(toyPicture(next.toy));
+  } else {
+    tune([392, 330, 262, 196], 0.18);
+    const rank = RANKS.filter(r => total >= r[0]).pop()[1], score = total, lostTo = game.rival.name, onTable = makesTheTable(score);
+    card(`<h1>${lostTo} wins</h1>${sum}<div class="big">${score.toLocaleString("en-GB")}</div>
+      <p>Your rank: <b>${rank}</b></p><p class="dim">${OFFICIAL
+        ? onTable ? "That's a high score!" : `You needed more than ${table[table.length - 1].score.toLocaleString("en-GB")} to make the table.`
+        : `${isBest ? "Your best practice yet!" : `Your practice best is ${best.toLocaleString("en-GB")}.`} Now do it on the iPad, where it counts.`}</p>`,
+      onTable ? "Enter your initials" : "One more go", onTable ? () => enterInitials(score, lostTo) : newRun);
+    if (!onTable) extraButton("Back to the start", title);
+  }
+}
+
+let last = performance.now(), lastSecond = 99;
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;   // capped, so switching apps pauses the round
+  if (mode === "title") {
+    game.tick(dt, DEMO);
+    if (game.time <= 0) game = demoGame();
+  } else if (mode === "versus" && countdown > 0) {
+    const before = Math.ceil(countdown);
+    countdown -= dt;
+    if (countdown <= 0) { bell(1047); say("Go!"); } else if (Math.ceil(countdown) !== before) bell(660);
+  } else if (playing()) {
+    game.tick(dt);
+    const s = Math.ceil(game.time);
+    if (s !== lastSecond && s === FINALE_SECONDS) say("Last 10 seconds! Double bulbs!");
+    if (s !== lastSecond && s <= 5 && s > 0) bell(880, 0, 0.07);
+    lastSecond = s;
+  }
+  for (const e of game.events) {
+    if (!playing()) continue;
+    if (e.type === "drop" && (e.who === GOLD || mode === "versus")) tune(DROP_NOTES[e.p.key], 0.07);
+    if (e.type === "hung" && (round === 1 || mode === "versus")) say(mode === "versus" ? "Race you to the bauble!" : "Send an elf into the bauble!");
+    if (e.type === "trap") { pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: "Snuffed!" }); tune(e.who === GOLD ? [1568, 1175] : [294, 220], 0.05); }
+    if (e.type === "bauble") {
+      pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: "Splash!" });
+      bursts.push({ x: e.x, y: e.y, who: e.who, age: 0 });
+      tune(e.who === GOLD ? [1047, 1319, 1568] : [440, 349], 0.06);
+    }
+  }
+  game.events.length = 0;
+  hud(); draw(dt);
+  if (mode === "play" && game.time <= 0) endRound();
+  if (mode === "versus" && game.time <= 0) endMatch();
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(resize).observe($("stage"));
+resize(); title(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
