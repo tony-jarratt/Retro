@@ -92,6 +92,15 @@ body {
 #card #shapes button { display: grid; justify-items: center; gap: 3px; padding: 6px 0; background: var(--night); color: var(--muted); border: 1px solid var(--line); font: 700 11px var(--body); min-width: 0; }
 #shapes canvas { width: 26px; height: 26px; }
 button { touch-action: manipulation; }
+/* How do I play: the Head Elf's speech replaces the score strip */
+#guide { display: none; }
+#app.lesson #hud, #app.lesson #bar { display: none; }
+#app.lesson #guide { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; min-height: 86px; }
+#guide .face { width: 66px; height: 66px; }
+#guide > div { flex: 1; }
+#guide .lab { font-size: 12px; color: var(--muted); }
+#guideSays { font-size: 16px; line-height: 1.35; font-weight: 700; }
+#guideStop { background: var(--night); border: 1px solid var(--line); color: var(--text); border-radius: 8px; height: 40px; padding: 0 10px; font: 700 13px var(--body); align-self: flex-start; }
 #party { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 .who { display: flex; gap: 14px; align-items: center; }
 .face { width: 88px; height: 88px; flex: none; border-radius: 12px; background: var(--night); }
@@ -120,6 +129,8 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   #hud .num { font-size: 32px; }
   #hud .lab, #supply, #rival { font-size: 16px; }
   #moves { font-size: 18px; }
+  #guideSays { font-size: 19px; }
+  #guide .face { width: 84px; height: 84px; }
   .end .can { font-size: 19px !important; }
   .end .row b { font-size: 22px !important; min-width: 92px !important; }
   .end .num { font-size: 40px !important; min-width: 104px !important; }
@@ -128,7 +139,8 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 @media (orientation: landscape) and (min-width: 700px) {
   #app { max-width: 1180px; display: grid; grid-template-columns: 1fr 290px; grid-template-rows: auto auto auto 1fr; gap: 14px 20px; }
   #stage { grid-column: 1; grid-row: 1 / -1; }
-  #hud, #bar, #supply, #moves { grid-column: 2; }
+  #hud, #bar, #guide, #supply, #moves { grid-column: 2; }
+  #app.lesson #guide { flex-wrap: wrap; align-items: flex-start; }
   #hud { flex-wrap: wrap; }
   #right { width: 100%; justify-content: space-between; text-align: left; }
   #moves { grid-template-columns: 1fr; align-content: start; }
@@ -163,6 +175,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
     <div id="clock"><div class="lab">Seconds</div><div class="num" id="time">60</div></div>
     <div id="right"><div><div class="lab">Against</div><div class="b" id="rival">Casper</div></div><button id="mute" type="button">Sound on</button></div>
   </div>
+  <div id="guide"><div id="guideFace"></div><div><div class="lab">Head Elf, step <span id="guideStep"></span></div><p id="guideSays" role="status"></p></div><button id="guideStop" type="button">Stop</button></div>
   <div id="bar" role="img" aria-label="Share of the board held by each side"><i id="barP"></i><i id="barN"></i><i id="barR"></i></div>
   <div id="stage"><canvas id="board"></canvas><div class="msg" id="msg1" role="status"></div><div class="msg" id="msg2"></div></div>
   <div id="supply"><span id="bulbLab">Bulbs</span><div class="track"><div id="supplyFill"></div></div><span id="supplyNum"></span></div>
@@ -302,7 +315,7 @@ class Game {
     if (p === BLINKER) this.gadgets.push({ kind: BLINKER, who, x, y });
     this.checkGadgets();
     if (who === GOLD) this.lastDrop = { x, y, p, dir: dir || this.facing(x, who), gens: this.gens };
-    this.events.push({ type: "drop", who, p });
+    this.events.push({ type: "drop", who, p, dir });
     return "ok";
   }
   // Presents work until a bulb is knocked out. Blinkers go off once, when an enemy bulb comes close.
@@ -494,7 +507,7 @@ class Game {
   speed() { return SLOWEST + (FASTEST - SLOWEST) * (1 - this.time / ROUND_SECONDS); }   // builds steadily
   // autopilot: a style for the gold side, used by the title screen and for balance testing
   tick(dt, autopilot) {
-    this.time = Math.max(0, this.time - dt);
+    if (!this.rival.lesson) this.time = Math.max(0, this.time - dt);   // practice has no clock
     this.supply[GOLD] = Math.min(MAX_BULBS, this.supply[GOLD] + this.income(GOLD) * dt);
     this.supply[ICE] = Math.min(MAX_BULBS, this.supply[ICE] + this.income(ICE) * dt);
     if (this.rival.dozes) this.doze(dt);
@@ -509,7 +522,7 @@ class Game {
       this.events.push({ type: "mark", who: ICE, x: W / 2, y: 6, mark: Math.min(9, Math.round(gold / (gold + ice) * 10)) });   // nobody gets a 10
     }
     this.baubleClock += dt;
-    if (this.baubleClock >= BAUBLE_EVERY && this.baubles.length < MAX_BAUBLES) {
+    if (this.baubleClock >= BAUBLE_EVERY && this.baubles.length < MAX_BAUBLES && !this.rival.lesson) {
       this.baubleClock = 0;
       if (++this.hung === 1) this.events.push({ type: "hung" });
       this.baubles.push({ x: 1 + Math.floor(Math.random() * (W - 2)), y: 10 + Math.floor(Math.random() * (H - 20)) });
@@ -781,7 +794,7 @@ function say(text, who) {
 
 /* ===== INPUT ============================================================ */
 const aims = new Map();          // one per finger: who it belongs to, where it went down, which way it has swiped
-const playing = () => mode === "play" || (mode === "versus" && countdown <= 0);
+const playing = () => mode === "play" || mode === "lesson" || (mode === "versus" && countdown <= 0);
 function toCell(e) {
   const r = canvas.getBoundingClientRect();
   return { x: Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) / r.width * W))), y: Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) / r.height * H))) };
@@ -800,7 +813,7 @@ canvas.addEventListener("pointerdown", e => {
   e.preventDefault(); wakeAudio(); canvas.setPointerCapture(e.pointerId);
   const a = toCell(e);
   // With two players, the ground you touch says who you are. On empty ground it's whoever is nearer.
-  a.who = mode === "play" ? GOLD : game.land[a.y * W + a.x] || (a.y >= H / 2 ? GOLD : ICE);
+  a.who = mode !== "versus" ? GOLD : game.land[a.y * W + a.x] || (a.y >= H / 2 ? GOLD : ICE);
   a.px = e.clientX; a.py = e.clientY;
   aims.set(e.pointerId, a);
 });
@@ -818,7 +831,7 @@ canvas.addEventListener("pointerup", e => {
   if (!a || !playing()) return;
   const p = a.dir ? ELF : game.rival.toy, result = game.drop(p, a.x, a.y, a.who, a.dir);
   if (result === "ground") { say(`Start on your ${a.who === GOLD ? "gold" : "blue"} ground`, a.who); bell(160); }
-  if (result === "bulbs") { say(`You need ${p.cost} bulbs for ${p.a}`, a.who); bell(160); }
+  if (result === "bulbs") { say(`You need ${p.cost} bulbs for ${p.a}`, a.who); bell(160); if (mode === "lesson") lesson.seen.broke = true; }
 });
 $("mute").addEventListener("click", () => { 
   // Everything on, then no music, then silence, then round again.
@@ -935,6 +948,24 @@ const FACES = {
     <path d="M64 52L58 18L76 30L86 5L101 26L117 5L126 30L143 18L137 52Q100 38 64 52Z" fill="#8e5bd0"/><path d="M64 52Q100 38 137 52" fill="none" stroke="#b78bea" stroke-width="5" stroke-linecap="round"/>
     </g>
     <g transform="translate(8 4)" fill="none" stroke="#c9ecff" stroke-linecap="round" stroke-linejoin="round"><path d="M14 88H28L14 104H28" stroke-width="5"/><path d="M8 56H26L8 76H26" stroke-width="6"/><path d="M4 16H28L4 42H28" stroke-width="7"/></g>`,
+  "Head Elf": `
+    <path d="M20 200Q24 166 70 158H130Q176 166 180 200Z" fill="#2f8f4e"/><path d="M100 170V200" stroke="#236e3b" stroke-width="4"/><circle cx="100" cy="182" r="3.5" fill="#ffc247"/><circle cx="100" cy="195" r="3.5" fill="#ffc247"/>
+    <path d="M64 158L76 178L88 162L100 180L112 162L124 178L136 158Z" fill="#e23b4b" stroke="#b92a39" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M86 138H114V160Q100 172 86 160Z" fill="#edb597"/>
+    <path d="M62 98L16 66L60 128Z" fill="#f3bd9f"/><path d="M58 102L32 82L58 118Z" fill="#e5a083"/><path d="M138 98L184 66L140 128Z" fill="#f3bd9f"/><path d="M142 102L168 82L142 118Z" fill="#e5a083"/>
+    <path d="M58 88Q58 50 100 50Q142 50 142 88Q143 120 128 140Q115 156 100 156Q85 156 72 140Q57 120 58 88Z" fill="#fbd2b9"/>
+    <path d="M66 128Q72 150 100 156Q128 150 134 128Q128 140 116 136Q100 146 84 136Q72 140 66 128Z" fill="#fff"/><path d="M70 132Q80 150 100 152M130 132Q120 150 100 152" fill="none" stroke="#d9dde2" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="72" cy="118" rx="10" ry="7" fill="#f48f88" opacity=".55"/><ellipse cx="128" cy="118" rx="10" ry="7" fill="#f48f88" opacity=".55"/>
+    <ellipse cx="82" cy="100" rx="7" ry="6" fill="#fff"/><ellipse cx="118" cy="100" rx="7" ry="6" fill="#fff"/><circle cx="83" cy="101" r="4.2" fill="#3a2a22"/><circle cx="119" cy="101" r="4.2" fill="#3a2a22"/><circle cx="84.5" cy="99" r="1.6" fill="#fff"/><circle cx="120.5" cy="99" r="1.6" fill="#fff"/>
+    <g fill="none" stroke="#c9a24a" stroke-width="3.5"><circle cx="82" cy="100" r="13"/><circle cx="118" cy="100" r="13"/><path d="M95 98Q100 94 105 98M69 97L60 92M131 97L140 92"/></g>
+    <path d="M68 82Q80 72 94 80M106 80Q120 72 132 82" fill="none" stroke="#f2f2ee" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="100" cy="116" r="8" fill="#f29f86"/><circle cx="97" cy="113" r="2.5" fill="#fff" opacity=".6"/>
+    <path d="M86 128Q100 141 114 128Q110 138 100 139Q90 138 86 128Z" fill="#8a2535"/>
+    <path d="M60 60Q62 18 104 10Q146 4 174 34Q150 24 136 32Q142 44 142 60Q100 44 60 60Z" fill="#2f8f4e"/><path d="M84 22Q110 10 140 18" fill="none" stroke="#4fb06c" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="176" cy="38" r="10" fill="#ffc247" stroke="#c9902a" stroke-width="2.5"/><path d="M171 42h10" stroke="#8a5a1c" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M54 72Q100 48 146 72L144 56Q100 36 56 56Z" fill="#fff"/><path d="M100 41l3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5 7.5-1Z" fill="#ffc247" stroke="#c9902a" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M26 190Q60 172 100 186Q140 172 174 190" fill="none" stroke="#1d2a20" stroke-width="2.5"/>
+    <g stroke="#1d2a20" stroke-width="1.5"><circle cx="40" cy="186" r="5" fill="#ffc247"/><circle cx="66" cy="180" r="5" fill="#62c8ff"/><circle cx="134" cy="180" r="5" fill="#ff5d6c"/><circle cx="160" cy="186" r="5" fill="#8ee07f"/></g>`,
 };
 // The picture for a rival, or nothing if they haven't been drawn yet. Add faces above, under the name used in RIVALS.
 function face(rival, big) {
@@ -1155,6 +1186,75 @@ function musicButton() {
   $("card").lastElementChild.id = "musicButton";
 }
 
+/* ----- how do I play? The Head Elf shows you the moves, one at a time, with no rival and no clock ----- */
+const HEAD_ELF = { name: "Head Elf", toy: UNCLE, human: true, lesson: true, rate: 0 };
+const PRAISE_SECONDS = 3.5;      // how long "well done" stays up before the next step
+let lesson = null;               // which step, what you've done during it, and how long the well-done has left
+// Squares of blue ground that have turned gold (the home rows at the top can't be).
+function stolen() { let n = 0; for (let i = HOME * W; i < 10 * W; i++) if (game.land[i] === GOLD) n++; return n; }
+const STEPS = [
+  { says: "Welcome to the workshop! Put your finger on your gold ground and swipe up to send an elf marching.",
+    done: s => s.elves >= 1, praise: "Off it goes! Nobody steers it. It just follows the rules of the lights." },
+  { says: "Elves go whichever way you swipe. Send one up to the left, then one up to the right.",
+    done: s => s.left && s.right, praise: "Perfect aim! The dots show where an elf will go before you let go." },
+  { says: "A bauble! Aim an elf so it marches straight into it.",
+    start: () => { if (!game.baubles.length) game.baubles.push({ x: W / 2, y: 15 }); },
+    done: s => s.baubles >= 1, praise: "Splash! Bursting a bauble turns all the ground around it your colour." },
+  { says: "Now just tap your gold ground, without swiping, to drop an uncle.",
+    done: s => s.uncles >= 1, praise: "Uncles explode! In every level a tap drops a different toy." },
+  { says: "Every move costs bulbs. Send elves as fast as you can until you run out.",
+    done: s => s.broke, praise: "Out of bulbs! The bar fills up again by itself. Keep an eye on it." },
+  { says: "The blue ground at the top belongs to your rival. March some elves onto it to steal it.",
+    start: s => { s.from = stolen(); }, done: s => s.elves >= 1 && stolen() >= s.from + 6,
+    praise: "Stolen! But the three rows at each end can never be taken." },
+];
+function startLesson() {
+  game = new Game(1, HEAD_ELF);
+  glow.fill(0); pops = []; bursts = []; aims.clear(); carol = null; partyLeft = 0;
+  mode = "lesson";
+  $("app").classList.add("lesson");
+  $("overlay").hidden = true;
+  lessonStep(0);
+}
+function lessonStep(n) {
+  lesson = { step: n, seen: { elves: 0, uncles: 0, baubles: 0, left: false, right: false, broke: false }, praise: 0 };
+  if (STEPS[n].start) STEPS[n].start(lesson.seen);
+  $("guideStep").textContent = `${n + 1} of ${STEPS.length}`;
+  $("guideSays").textContent = STEPS[n].says;
+}
+function lessonEvent(e) {
+  const s = lesson.seen;
+  if (e.type === "drop" && e.who === GOLD && e.p === ELF) { s.elves++; if (e.dir.h < 0) s.left = true; else s.right = true; }
+  if (e.type === "drop" && e.who === GOLD && e.p === UNCLE) s.uncles++;
+  if (e.type === "bauble" && e.who === GOLD) s.baubles++;
+}
+function lessonTick(dt) {
+  if (lesson.praise > 0) {
+    lesson.praise -= dt;
+    if (lesson.praise > 0) return;
+    if (lesson.step + 1 < STEPS.length) lessonStep(lesson.step + 1); else lessonDone();
+    return;
+  }
+  const step = STEPS[lesson.step];
+  if (!step.done(lesson.seen)) return;
+  lesson.praise = PRAISE_SECONDS;
+  $("guideSays").textContent = step.praise;
+  tune([784, 988, 1175], 0.09);
+}
+function lessonDone() {
+  mode = "over"; aims.clear(); ignoreTaps();
+  $("app").classList.remove("lesson");
+  fanfare();
+  card(`<div class="who">${face(HEAD_ELF)}<h1>You're ready!</h1></div>
+    <p>In the real game a rival starts at the top with <span class="b">blue lights</span>, and fights back. You each get one minute, and the lights speed up as the clock runs down.</p>
+    <p>Whoever covers more ground at the end wins. Beat a rival and you face the next one, with a new toy to tap.</p>`,
+    "Switch on the lights", newRun);
+  extraButton("Practise again", startLesson);
+  extraButton("Back to the start", title);
+}
+$("guideFace").innerHTML = face(HEAD_ELF);
+$("guideStop").addEventListener("click", title);
+
 /* ----- two players, one screen ----- */
 function chooseToy() {
   mode = "title";
@@ -1230,7 +1330,7 @@ function startRound() {
 function title() {
   mode = "title";
   if (game.rival.human) game = demoGame();
-  $("app").classList.remove("versus");
+  $("app").classList.remove("versus", "lesson");
   card(`<h1>Fairy Lights War</h1>
     <p>Cover more ground than your rival in a minute. Start every move on your <span class="g">gold ground</span>.</p>
     <ul>
@@ -1243,6 +1343,7 @@ function title() {
       ? table.length ? `Score to beat: ${table[0].score.toLocaleString("en-GB")} by ${table[0].name}` : "The high score table is empty. Be the first."
       : `Practice mode. ${best ? `Your best is ${best.toLocaleString("en-GB")}. ` : ""}The high score table lives on the iPad.`}</p>`,
     "Switch on the lights", newRun);
+  extraButton("How do I play?", startLesson);
   if (OFFICIAL) extraButton("High scores", () => showTable());
   extraButton("Two players, one screen", chooseToy);
   extraButton("How do the lights work?", about);
@@ -1300,8 +1401,10 @@ function frame(now) {
     if (s !== lastSecond && s <= 5 && s > 0) bell(880, 0, 0.07);
     lastSecond = s;
   }
+  if (mode === "lesson") lessonTick(dt);
   for (const e of game.events) {
     if (!playing()) continue;
+    if (mode === "lesson") lessonEvent(e);
     if (e.type === "drop" && (e.who === GOLD || mode === "versus")) tune(DROP_NOTES[e.p.key], 0.07);
     if (e.type === "hung" && (round === 1 || mode === "versus")) say(mode === "versus" ? "Race you to the bauble!" : "Send an elf into the bauble!");
     if (e.type === "broken" && e.byFoe && e.who === ICE && game.rival.broken) { pops.push({ x: e.x, y: e.y, who: e.who, age: 0, text: game.rival.broken }); tune([330, 262], 0.08); }
