@@ -255,7 +255,7 @@ function drawTopBar() {
     text(`Round ${Math.min(app.game.round, MAX_ROUNDS)} of ${MAX_ROUNDS}`, 420, 22, 20, '#fff', 'center');
     text(app.phaseLabel || '', 640, 22, 16, '#bcd0ff', 'center');
   }
-  text(Sound.muted ? 'M: sound off' : 'M: sound on', VIEW_W - 14, 22, 12, '#8fa0d0', 'right');
+  text(byTouch(Sound.muted ? 'M: sound off' : 'M: sound on', ''), VIEW_W - 14, 22, 12, '#8fa0d0', 'right');
 }
 
 function drawSidePanel() {
@@ -385,17 +385,17 @@ function drawSpellbook(ov) {
     ctx.font = `13px ${FONT}`; ctx.fillStyle = '#9fb0d8';
     wrapLines(why, 440).slice(0, lines.length > 1 ? 2 : 3).forEach((ln, i) => ctx.fillText(ln, 18, fy + 22 + i * 16));
   }
-  text('Arrow keys or mouse to look, Enter or click to choose', PANEL_X - 12, BOARD_Y + ROWS * CELL - 12, 13, '#8fa0d0', 'right');
+  text(byTouch('Arrow keys or mouse to look, Enter or click to choose', 'Hold and slide to look, tap to choose'), PANEL_X - 12, BOARD_Y + ROWS * CELL - 12, 13, '#8fa0d0', 'right');
 }
 
 function drawHandoff(ov) {
   const w = ov.wizard;
   ctx.fillStyle = 'rgba(12,8,36,0.98)'; ctx.fillRect(BOARD_X, BOARD_Y, PANEL_X, ROWS * CELL);
   ctx.save(); ctx.translate(PANEL_X / 2, BOARD_Y + 270); ctx.scale(3.4, 3.4); drawWizardSprite(w, app.tick, {}); ctx.restore();
-  text(`Pass the keyboard to ${w.name}`, PANEL_X / 2, BOARD_Y + 60, 32, w.color, 'center', TITLE_FONT, true);
+  text(byTouch(`Pass the keyboard to ${w.name}`, `Pass the screen to ${w.name}`), PANEL_X / 2, BOARD_Y + 60, 32, w.color, 'center', TITLE_FONT, true);
   text(ov.line, PANEL_X / 2, BOARD_Y + 104, 18, '#dfe8ff', 'center');
   text('Everybody else: look away!', PANEL_X / 2, BOARD_Y + 134, 18, '#ffb3d9', 'center');
-  if (Math.floor(app.tick / 30) % 2 === 0) text('Press Enter when ready', PANEL_X / 2, BOARD_Y + 460, 24, '#fff', 'center', FONT, true);
+  if (Math.floor(app.tick / 30) % 2 === 0) text(byTouch('Press Enter when ready', 'Tap when ready'), PANEL_X / 2, BOARD_Y + 460, 24, '#fff', 'center', FONT, true);
   hit('handoff', BOARD_X, BOARD_Y, PANEL_X, ROWS * CELL);
 }
 
@@ -412,7 +412,7 @@ function drawGameOver(ov) {
     ctx.save(); ctx.translate(x, BOARD_Y + 330); ctx.scale(2.6, 2.6); drawWizardSprite(w, app.tick, {}); ctx.restore();
     fitText(w.name, x, BOARD_Y + 352, 120, 16, w.color, 'center');
   });
-  if (Math.floor(app.tick / 30) % 2 === 0) text('Press Enter to play again', PANEL_X / 2, BOARD_Y + 470, 24, '#fff', 'center', FONT, true);
+  if (Math.floor(app.tick / 30) % 2 === 0) text(byTouch('Press Enter to play again', 'Tap to play again'), PANEL_X / 2, BOARD_Y + 470, 24, '#fff', 'center', FONT, true);
   hit('again', BOARD_X, BOARD_Y, PANEL_X, ROWS * CELL);
 }
 
@@ -451,15 +451,15 @@ function drawTitleScreen() {
   text('Wizard school. Zero supervision. Maximum mayhem.', VIEW_W / 2, 272, 22, '#dfe8ff', 'center');
   if (app.mode === 'title') {
     rrect(140, 378, 744, 218, 24, 'rgba(10,8,40,0.74)');
-    if (Math.floor(t / 30) % 2 === 0) text('PRESS ENTER OR CLICK TO PLAY', VIEW_W / 2, 410, 30, '#fff', 'center', FONT, true);
-    text('1 to 4 pupils on one computer, plus computer pupils. Keyboard and mouse.', VIEW_W / 2, 452, 16, '#bcd0ff', 'center');
+    if (Math.floor(t / 30) % 2 === 0) text(byTouch('PRESS ENTER OR CLICK TO PLAY', 'TAP TO PLAY'), VIEW_W / 2, 410, 30, '#fff', 'center', FONT, true);
+    text(byTouch('1 to 4 pupils on one computer, plus computer pupils. Keyboard and mouse.', '1 to 4 pupils on one screen, plus computer pupils.'), VIEW_W / 2, 452, 16, '#bcd0ff', 'center');
     text('Summon feral pets, hurl custard pies and be the last pupil standing.', VIEW_W / 2, 478, 16, '#bcd0ff', 'center');
     hit('start', 0, 0, VIEW_W, VIEW_H);
     rrect(VIEW_W / 2 - 130, 508, 260, 44, 14, '#4a3a9a');
     ctx.strokeStyle = '#b57aff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 130, 508, 260, 44, 14); ctx.stroke();
-    text('How to play  (H)', VIEW_W / 2, 530, 20, '#fff', 'center');
+    text(byTouch('How to play  (H)', 'How to play'), VIEW_W / 2, 530, 20, '#fff', 'center');
     hit('help', VIEW_W / 2 - 130, 508, 260, 44);
-    if (!Sound.ctx && !Sound.unsupported) text('Press any key for music', VIEW_W / 2, 574, 14, '#9fb0d8', 'center');
+    if (!Sound.ctx && !Sound.unsupported) text(byTouch('Press any key for music', ''), VIEW_W / 2, 574, 14, '#9fb0d8', 'center');
   }
 }
 
@@ -501,7 +501,7 @@ function drawSetup() {
   rrect(VIEW_W / 2 - 110, sy, 220, 46, 14, on ? '#ffe066' : '#7dd87a');
   text('START!', VIEW_W / 2, sy + 23, 26, '#2a2000', 'center', TITLE_FONT);
   hit('startgame', VIEW_W / 2 - 110, sy, 220, 46);
-  text(`${s.humans + s.ai} pupils in all. Up and Down to move, Left and Right to change, type to name a pupil. Esc goes back.`, VIEW_W / 2, y0 + h - 18, 14, '#9fb0d8', 'center');
+  text(`${s.humans + s.ai} pupils in all. ${byTouch('Up and Down to move, Left and Right to change, type to name a pupil. Esc goes back.', 'Tap a name to change it.')}`, VIEW_W / 2, y0 + h - 18, 14, '#9fb0d8', 'center');
 }
 
 
@@ -525,7 +525,7 @@ function helpFrame(title, page) {
   if (page > 0) { rrect(72, 598, 150, 40, 10, '#3a3a7a'); text('Back', 147, 618, 18, '#fff', 'center'); hit('helpPrev', 72, 598, 150, 40); }
   rrect(802, 598, 150, 40, 10, last ? '#ffe066' : '#7dd87a'); text(last ? 'Got it!' : 'Next', 877, 618, 18, '#1a2a10', 'center'); hit('helpNext', 802, 598, 150, 40);
   for (let i = 0; i < HELP_PAGES; i++) circ(512 + (i - (HELP_PAGES - 1) / 2) * 22, 618, i === page ? 6 : 4, i === page ? '#ffe066' : '#5a5a8a');
-  text('Left and Right arrows turn the page. Esc goes back to the title.', 512, 640, 12, '#8fa0d0', 'center');
+  text(byTouch('Left and Right arrows turn the page. Esc goes back to the title.', ''), 512, 640, 12, '#8fa0d0', 'center');
 }
 
 function helpPageGoal() {
@@ -570,7 +570,7 @@ function helpPageFight() {
   }
   text('Blue: where it can walk', bx + 4, by + rows * c + 18, 15, '#7fb8ff', 'left');
   text('Red: who it can attack', bx + 4, by + rows * c + 40, 15, '#ff8a8a', 'left');
-  let y = para('Click a glowing pet or pupil, then click a blue square to move or a red square to attack.', 380, 140, 560, 18, '#fff', 24);
+  let y = para(byTouch('Click a glowing pet or pupil, then click a blue square to move or a red square to attack.', 'Tap a glowing pet or pupil, then tap a blue square to move or a red square to attack.'), 380, 140, 560, 18, '#fff', 24);
   y = para('A pet can move and then attack, once each round. Brand new pets have a dotted ring: they wait until next round.', 380, y + 8, 560, 18, '#dfe8ff', 24);
   y = para('Flyers (the owl and the dragon) go over other things. The Pizza Dragon throws hot pizza from 4 squares away. Pets can eat slime.', 380, y + 8, 560, 18, '#dfe8ff', 24);
   // the dice example
@@ -611,14 +611,21 @@ function helpPageSpells() {
 function helpPageControls() {
   helpFrame('Controls and tips', 3);
   text('Controls', 270, 130, 24, '#ffe066', 'center', TITLE_FONT);
-  const keys = [
+  const keys = byTouch([
     ['Mouse', 'Click squares, cards and buttons'],
     ['Arrows + Enter', 'Move the cursor and choose'],
     ['Tab', 'Jump to your next pet'],
     ['Space', 'End your move'],
     ['Esc', 'Let go of a pet'],
     ['M', 'Sound on or off'],
-  ];
+  ], [
+    ['Tap', 'Choose squares, cards and buttons'],
+    ['Hold', 'Look at a card or a pet'],
+    ['NEXT PET', 'Jump to your next pet'],
+    ['END TURN', 'End your move'],
+    ['LET GO', 'Let go of a pet'],
+    ['SOUND', 'Sound on or off'],
+  ]);
   keys.forEach(([k, d], i) => {
     const y = 168 + i * 56;
     rrect(70, y, 400, 46, 10, 'rgba(255,255,255,0.07)');

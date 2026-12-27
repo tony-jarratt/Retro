@@ -45,7 +45,7 @@ function toggleScanner() {
 function collectScanner() {
   if (player.scanner) return;
   player.scanner = true;
-  showWeaponMessage('STRUCTURAL SCANNER', 'PRESS X TO SCAN'); // weapons.js
+  showWeaponMessage('STRUCTURAL SCANNER', byTouch('PRESS X TO SCAN', 'TAP SCAN')); // weapons.js
 }
 
 // The upgrade (pickups.js).

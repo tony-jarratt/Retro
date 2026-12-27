@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Always Time for a Bow</title>
 <style>
   html, body { margin: 0; height: 100%; background: #070b1c; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -11,11 +13,13 @@
 </head>
 <body>
 <canvas id="game" width="1024" height="688"></canvas>
+<script src="../touch.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/audio.js"></script><script src="js/music.js"></script>
 <script src="js/player.js"></script>
 <script src="js/enemies.js"></script><script src="js/obstacles.js"></script>
 <script src="js/render.js"></script>
 <script src="js/main.js"></script>
+<script src="js/touch-setup.js"></script>
 </body>
 </html>

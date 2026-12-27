@@ -302,7 +302,8 @@ function drawPanel(s, game, hoverCost, beyond) {
   tablet(s, COL_A - 4, 53, COL_B + COL_W - COL_A, 9);
   if (game.message) text(s, game.message, COL_A, 54, C.gold);
   else if (game.armed) {
-    const p = POWER[game.armed], how = { flood: 'CLICK ANYWHERE', stone: 'CLICK TO RAISE ONE, OR ON YOURS TO REMOVE', call: 'CLICK WHERE THE LAST BATTLE IS' }[p.id] || 'CLICK THE LAND';
+    const p = POWER[game.armed], click = byTouch('CLICK', 'TAP'),
+      how = { flood: `${click} ANYWHERE`, stone: `${click} TO RAISE ONE, OR ON YOURS TO REMOVE`, call: `${click} WHERE THE LAST BATTLE IS` }[p.id] || `${click} THE LAND`;
     text(s, p.cost ? `${p.name} (${p.cost}): ${how}` : `${p.name}: ${how}`, COL_A, 54, C.red);
   } else if (beyond) text(s, 'BEYOND YOUR REACH: RAISE A STONE NEARER', COL_A, 54, C.grey);
   else if (hoverCost) text(s, `RAISE ${hoverCost.raise}   LOWER ${hoverCost.lower}`, COL_A, 54, C.snow);
@@ -317,7 +318,7 @@ function drawPanel(s, game, hoverCost, beyond) {
 // Where each power's tablet sits in the panel (also where a click picks it).
 function powerSlots() {
   const x0 = COL_A - 4, span = LW - 8 - x0, w = Math.floor(span / POWERS.length) - 3;
-  return POWERS.map((p, i) => ({ id: p.id, label: `${p.key} ${p.name}`, x: x0 + i * (w + 3), y: 66, w, h: 9 }));
+  return POWERS.map((p, i) => ({ id: p.id, label: byTouch(`${p.key} ${p.name}`, p.name), x: x0 + i * (w + 3), y: 66, w, h: 9 }));
 }
 // A tip from the first land, in a gold-edged box above the bottom strip.
 function drawTip(s, str) {
@@ -329,7 +330,7 @@ function drawTip(s, str) {
 }
 // The strip along the bottom: the keys to remember.
 function drawStrip(s, music) {
-  const keys = `H HELP   P PAUSE   M MUSIC ${music ? 'ON' : 'OFF'}`, name = 'OLD STONES';
+  const keys = byTouch(`H HELP   P PAUSE   M MUSIC ${music ? 'ON' : 'OFF'}`, 'TWO FINGERS MOVE THE VIEW'), name = 'OLD STONES';
   text(s, keys, 10, STRIP_Y + 2, C.sand);
   text(s, name, LW - 10 - textWidth(name), STRIP_Y + 2, C.gold);
 }
@@ -350,7 +351,7 @@ function drawEnd(s, game) {
   const lines = !won ? ['YOUR PEOPLE ARE GONE.', 'THE DARK GOD HAS THIS LAND.']
     : next ? ['THE DARK GOD IS DRIVEN OUT.', `ON TO ${next.name}.`]
     : land !== null ? ['THE DARK GOD IS NO MORE.', 'THE WORLD IS YOURS.'] : ['THE DARK GOD IS NO MORE.', 'YOUR PEOPLE HAVE THE LAND.'];
-  const keys = !won ? 'R TRY AGAIN    ENTER TITLE SCREEN' : next ? 'ENTER ON TO THE NEXT LAND    R PLAY AGAIN' : 'ENTER TITLE SCREEN    R PLAY AGAIN';
+  const keys = byTouch(!won ? 'R TRY AGAIN    ENTER TITLE SCREEN' : next ? 'ENTER ON TO THE NEXT LAND    R PLAY AGAIN' : 'ENTER TITLE SCREEN    R PLAY AGAIN', ''); // (a touch screen has buttons for these)
   const timed = won && land !== null, w = Math.max(230, textWidth(keys) + 20), h = timed ? 104 : 78, x = Math.round(LW / 2 - w / 2), y = 140;
   fillRect(s, x - 2, y - 2, w + 4, h + 4, won ? TRIBE_COLOURS[PLAYER].c : C.red);
   fillRect(s, x, y, w, h, C.black);
@@ -494,6 +495,14 @@ const HELP = [
     + 'POWERS NOT YET EARNED ARE SHOWN DARK. WIN QUICKLY FOR UP TO THREE STARS.'],
   ['LOOKING ABOUT', 'SWIPE, MOUSE WHEEL, ARROWS OR CLICK THE MAP BOOK. POINT AT THINGS TO INSPECT THEM. P PAUSES, M MUSIC, H HELP.'],
 ];
+// What the card says instead on a touch screen, under the same headings.
+const HELP_TOUCH = {
+  'THE LAND': HELP[1][1].replace('CLICK RAISES THE LAND, SHIFT-CLICK (OR RIGHT-CLICK) LOWERS IT.', 'PICK RAISE OR LOWER, THEN TAP THE LAND.'),
+  'POWERS': HELP[3][1].replace('PRESS THE KEY, THEN CLICK THE LAND. 1 SWAMP 30, 2 QUAKE 60, 3 VOLCANO 120, 4 FLOOD 250, 5 STONE 20, 6 CALL 500.',
+    'PRESS ITS BUTTON, THEN TAP THE LAND. SWAMP 30, QUAKE 60, VOLCANO 120, FLOOD 250, STONE 20, CALL 500.'),
+  'STONES (5)': HELP[4][1].replace('PRESS 5, THEN CLICK TO RAISE A STONE, OR CLICK ONE', 'PRESS STONE, THEN TAP TO RAISE ONE, OR TAP ONE'),
+  'LOOKING ABOUT': 'DRAG WITH TWO FINGERS, OR PICK LOOK AND USE ONE. OR TAP THE MAP BOOK. WITH LOOK, TAP THINGS TO INSPECT THEM.',
+};
 function wrapText(str, maxChars) {
   const out = [];
   let lineStr = '';
@@ -506,12 +515,13 @@ function wrapText(str, maxChars) {
 function drawHelp(s) {
   const w = 492, x = Math.round(LW / 2 - w / 2), maxChars = Math.floor((w - 24) / 6);
   const lines = [];
-  for (const [heading, body] of HELP) { lines.push({ str: heading, heading: true }); for (const l of wrapText(body, maxChars)) lines.push({ str: l }); }
-  const h = 12 + lines.length * 11 + 14, y = Math.round(LH / 2 - h / 2);
+  for (const [heading, body] of byTouch(HELP, HELP.map(([h, b]) => [h, HELP_TOUCH[h] || b]))) { lines.push({ str: heading, heading: true }); for (const l of wrapText(body, maxChars)) lines.push({ str: l }); }
+  const gap = Math.min(11, Math.floor((LH - 32) / lines.length)); // the lines close up if need be, so the whole card fits the screen
+  const h = 12 + lines.length * gap + 14, y = Math.round(LH / 2 - h / 2);
   fillRect(s, x - 2, y - 2, w + 4, h + 4, C.earth);
   fillRect(s, x, y, w, h, C.black);
-  lines.forEach((l, i) => text(s, l.str, x + (l.heading ? 8 : 14), y + 8 + i * 11, l.heading ? C.gold : C.snow));
-  const close = 'H OR ESC TO CLOSE';
+  lines.forEach((l, i) => text(s, l.str, x + (l.heading ? 8 : 14), y + 8 + i * gap, l.heading ? C.gold : C.snow));
+  const close = byTouch('H OR ESC TO CLOSE', 'TAP TO CLOSE');
   text(s, close, Math.round(LW / 2 - textWidth(close) / 2), y + h - 12, C.grey);
 }
 
@@ -528,7 +538,7 @@ function drawTitle(s, land, reached, best, ms) {
   ];
   const bestSecs = best[land];
   lines.push({ str: bestSecs ? `BEST ${clock(bestSecs)}` : 'NOT WON YET', c: C.grey, stars: bestSecs ? starsFor(land, bestSecs) : 0 });
-  if (reached > 0) lines.push({ str: `1 TO ${reached + 1}: PICK A LAND YOU HAVE REACHED`, c: C.grey });
+  if (reached > 0) lines.push({ str: byTouch(`1 TO ${reached + 1}: PICK A LAND YOU HAVE REACHED`, 'PICK ANY LAND YOU HAVE REACHED'), c: C.grey });
   const w = 330, h = 18 + lines.length * 11 + 12, x = Math.round(LW / 2 - w / 2), y = 300 - h;
   fillRect(s, x - 2, y - 2, w + 4, h + 4, C.earth);
   fillRect(s, x, y, w, h, C.black);
@@ -537,10 +547,10 @@ function drawTitle(s, land, reached, best, ms) {
     text(s, l.str, lx, y + 8 + i * 11, l.c);
     if (l.stars) drawStars(s, lx + textWidth(l.str) + 19, y + 8 + i * 11, l.stars);
   });
-  const help = 'H FOR HELP';
+  const help = byTouch('H FOR HELP', '');
   text(s, help, Math.round(LW / 2 - textWidth(help) / 2), y + h - 12, C.grey);
   if (Math.floor(ms / 500) % 2 === 0) {
-    const go = 'PRESS ENTER OR CLICK TO BEGIN';
+    const go = byTouch('PRESS ENTER OR CLICK TO BEGIN', 'TAP TO BEGIN');
     outlined(s, go, Math.round(LW / 2 - textWidth(go) / 2), y + h + 6, C.gold);
   }
 }

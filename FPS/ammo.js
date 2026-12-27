@@ -82,7 +82,7 @@ function collectRounds(type) {
   player.rounds[type] += ROUNDS_PER_BOX;
   if (player.found.includes(type)) return;
   player.found.push(type);
-  showWeaponMessage(AMMO_TYPES[type].name + ' ROUNDS', `PRESS ${AMMO_TYPES[type].key} TO LOAD`);
+  showWeaponMessage(AMMO_TYPES[type].name + ' ROUNDS', byTouch(`PRESS ${AMMO_TYPES[type].key} TO LOAD`, 'TAP ITS BUTTON TO LOAD'));
 }
 
 // INCENDIARY: a round arriving at a creature, alive or downed (combat.js,

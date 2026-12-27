@@ -1,5 +1,8 @@
 'use strict';
 
+// Words for the screen: the first with keys and a mouse, the second on a touch screen (../touch.js; the tests run without it).
+const byTouch = (keys, touch) => (globalThis.touchUI && globalThis.touchUI.on ? touch : keys);
+
 // The pictures for the Filmation look: a 5 x 7 font and the sprites, drawn as text.
 // In a sprite, # is ink, x is solid black (it hides whatever is behind it) and . is see-through.
 // Every sprite gets a one-pixel black edge, as Filmation's did, so it stands out from what it is in front of.

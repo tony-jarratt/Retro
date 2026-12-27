@@ -1,5 +1,8 @@
 'use strict';
 
+// Words for the screen: the first with keys and a mouse, the second on a touch screen (../touch.js; the tests run without it).
+const byTouch = (keys, touch) => (globalThis.touchUI && globalThis.touchUI.on ? touch : keys);
+
 // Every tuning number for Uncompliant lives in this file, so balancing never means touching the rules.
 // All names here are original. Costs are in credits.
 

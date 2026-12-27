@@ -199,6 +199,11 @@ function runSetup() {
       for (let n = 0; n < ROBE_COLORS.length; n++) { c = (c + d + ROBE_COLORS.length) % ROBE_COLORS.length; if (!usedByOthers(i, c)) break; }
       s.colors[i] = c;
     };
+    // A touch screen has no keyboard until something asks for one, so there a plain browser box takes the name.
+    const askName = (i) => {
+      const typed = prompt('Name this pupil:', s.names[i]);
+      if (typed !== null) s.names[i] = typed.replace(/[^A-Za-z0-9 '.!-]/g, '').slice(0, NAME_MAX);
+    };
     const setColor = (i, c) => {
       const other = s.colors.findIndex((x, j) => j !== i && j < s.humans && x === c);
       if (other >= 0) s.colors[other] = s.colors[i]; // swap with whoever had it
@@ -227,7 +232,7 @@ function runSetup() {
         else if (h.id === 'a-') s.ai--; else if (h.id === 'a+') s.ai++;
         else if (h.id === 'startgame') { start(); return; }
         else if (h.id.startsWith('row:')) s.row = Number(h.id.slice(4));
-        else if (h.id.startsWith('name:')) s.row = 2 + Number(h.id.slice(5));
+        else if (h.id.startsWith('name:')) { const i = Number(h.id.slice(5)); s.row = 2 + i; if (byTouch(false, true)) askName(i); }
         else if (h.id.startsWith('color:')) { const [, i, j] = h.id.split(':').map(Number); setColor(i, j); s.row = 2 + i; }
         clamp(); Sound.play('tick');
       },
@@ -256,7 +261,7 @@ function buildPlayers(cfg) {
 // ---- screens that wait ----
 function handoff(w, line) {
   app.overlay = { kind: 'handoff', wizard: w, line };
-  app.status = `Pass the keyboard to ${w.name}.`; app.hint = 'Press Enter when only this pupil is looking.';
+  app.status = byTouch(`Pass the keyboard to ${w.name}.`, `Pass the screen to ${w.name}.`); app.hint = byTouch('Press Enter when only this pupil is looking.', 'Tap when only this pupil is looking.');
   return waitFor((done) => ({
     onKey: (key) => { if (key === 'Enter' || key === ' ') { Sound.play('choose'); app.overlay = null; done(); return true; } return false; },
     onClick: () => { Sound.play('choose'); app.overlay = null; done(); },
@@ -272,7 +277,7 @@ function chooseSpell(w) {
   const ov = app.overlay = { kind: 'spellbook', wizard: w, cards, index: Math.max(0, cards.findIndex((c, i) => usable(i))) };
   app.current = w.id;
   app.status = `${w.name}: choose a spell. Everyone else, no peeking!`;
-  app.hint = 'Arrow keys or mouse to look, Enter or click to choose.';
+  app.hint = byTouch('Arrow keys or mouse to look, Enter or click to choose.', 'Hold and slide to look, tap to choose.');
   return waitFor((done) => {
     const pick = () => {
       if (!usable(ov.index)) { Sound.play('tick'); app.status = 'That card cannot be used right now. Pick another.'; return; }
@@ -297,7 +302,7 @@ function chooseCell(w, cells, prompt) {
   const valid = new Set(cells.map((c) => `${c.x},${c.y}`));
   app.highlight.clear();
   for (const k of valid) app.highlight.set(k, 'target');
-  app.status = prompt; app.hint = 'Click a gold square, or use the arrow keys and press Enter.';
+  app.status = prompt; app.hint = byTouch('Click a gold square, or use the arrow keys and press Enter.', 'Tap a gold square.');
   const me = unitOf(app.game, w);
   app.cursor = { x: me.x, y: me.y };
   return waitFor((done) => {
@@ -338,11 +343,11 @@ function humanMoveTurn(w) {
         for (const c of reachableCells(g, st.sel).values()) app.highlight.set(`${c.x},${c.y}`, 'move');
         for (const t of attackTargets(g, st.sel)) app.highlight.set(`${t.x},${t.y}`, 'attack');
         app.status = `${describeUnit(st.sel)}`;
-        app.hint = 'Blue squares: move there. Red squares: attack. Esc to let go.';
+        app.hint = byTouch('Blue squares: move there. Red squares: attack. Esc to let go.', 'Blue squares: move there. Red squares: attack.');
       } else {
         for (const u of actionable()) app.highlight.set(`${u.x},${u.y}`, 'ready');
         app.status = `${w.name}: pick a pet or your pupil (the glowing squares).`;
-        app.hint = 'Click or Enter to pick - Tab: next pet - Space or End turn: finish';
+        app.hint = byTouch('Click or Enter to pick - Tab: next pet - Space or End turn: finish', 'Tap to pick. End turn when you have finished.');
       }
       if (!g.over && actionable().length === 0 && !st.auto) {
         st.auto = true;

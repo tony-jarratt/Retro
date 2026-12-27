@@ -3,6 +3,8 @@
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+// Words for the screen: the first with keys and a mouse, the second on a touch screen (../touch.js; the tests run without it).
+const byTouch = (keys, touch) => (globalThis.touchUI && globalThis.touchUI.on ? touch : keys);
 // Logical size is 640x480; SCALE multiplies the real pixel count for sharper edges.
 // The road is drawn at full resolution; the background, car and HUD are drawn in
 // logical coordinates under ctx.scale(SCALE).
@@ -635,7 +637,7 @@ function drawPauseMenu() {
   ctx.fillStyle = '#CCCCCC';
   ctx.font = '12px monospace';
   if (pauseChoice === 1) ctx.fillText(championship ? 'This gives up the championship.' : 'This gives up the race.', LW / 2, 312);
-  ctx.fillText('Up/Down: choose     Enter: select     Esc: resume', LW / 2, 340);
+  ctx.fillText(byTouch('Up/Down: choose     Enter: select     Esc: resume', 'Up/Down: choose     BACK: resume'), LW / 2, 340);
   ctx.restore();
 }
 
@@ -1029,7 +1031,7 @@ function drawHud() {
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '16px monospace';
     ctx.fillText('Pit stops: ' + pitStops, LW / 2, 156 + lapTimes.length * 22 + 34);
-    ctx.fillText(championship ? 'Press Enter for the standings' : 'Press Enter to race again', LW / 2, 336);
+    ctx.fillText(byTouch('Press Enter ', 'Tap ') + (championship ? 'for the standings' : 'to race again'), LW / 2, 336);
   }
   if (launchMsgT > 0 && raceState === 'racing') {   // how the start went
     ctx.textAlign = 'center';
@@ -1179,7 +1181,7 @@ function drawPitStop() {
   let line1 = 'Fitting ' + COMPOUNDS[pitTyreKey].name + ' tyres', line2 = '';
   if (pitStage === 'braking') line1 = 'Coming into the pits...';
   else if (pitStage === 'done') line1 = 'GO GO GO!';
-  else line2 = pitResults.length < PIT_WHEELS.length ? PIT_WHEELS[pitResults.length] + ': press SPACE in the green' : 'Finishing up...';
+  else line2 = pitResults.length < PIT_WHEELS.length ? PIT_WHEELS[pitResults.length] + byTouch(': press SPACE in the green', ': press GUN in the green') : 'Finishing up...';
   ctx.font = '13px monospace';
   ctx.fillText(line1, LW / 2, 96);
   ctx.fillStyle = '#CCCCCC';
@@ -1295,9 +1297,9 @@ function drawTyreSelect() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '12px monospace';
-  ctx.fillText(session === 'qualifying' ? 'Left/Right: choose     Enter: start qualifying' : 'Left/Right: choose     Enter: start the race', LW / 2, 300);
+  ctx.fillText('Left/Right: choose     ' + byTouch('Enter', 'SELECT') + (session === 'qualifying' ? ': start qualifying' : ': start the race'), LW / 2, 300);
   ctx.fillStyle = '#888888';
-  ctx.fillText((session === 'qualifying' ? '' : 'You start P' + (playerSlot + 1) + '   ') + 'M: sound ' + (sound.muted ? 'OFF' : 'ON'), LW / 2, 314);
+  ctx.fillText((session === 'qualifying' ? '' : 'You start P' + (playerSlot + 1) + '   ') + byTouch('M: sound ' + (sound.muted ? 'OFF' : 'ON'), ''), LW / 2, 314);
 }
 
 // A panel listing the keys, used by the first screen and the circuit screen.
@@ -1310,9 +1312,9 @@ function drawControlsPanel(cx, cy) {
   ctx.font = 'bold 13px monospace';
   ctx.fillText('CONTROLS', cx + 12, cy + 18);
   const rows = [
-    [['STEER', 'Left / Right  or  A / D'], ['PIT TYRES', '1 / 2 / 3  soft/hard/wet']],
-    [['GAS', 'Up  or  W'], ['PIT STOP', 'stop on the teal line']],
-    [['BRAKE', 'Down  or  S'], ['SOUND', 'M  (on / off)']],
+    [['STEER', byTouch('Left / Right  or  A / D', 'Left thumb')], ['PIT TYRES', byTouch('1 / 2 / 3  soft/hard/wet', 'SOFT / HARD / WET')]],
+    [['GAS', byTouch('Up  or  W', 'Right thumb')], ['PIT STOP', 'stop on the teal line']],
+    [['BRAKE', byTouch('Down  or  S', 'Right thumb')], ['SOUND', byTouch('M  (on / off)', 'top right')]],
   ];
   ctx.font = '12px monospace';
   rows.forEach((pair, r) => pair.forEach(([label, text], c) => {
@@ -1392,11 +1394,11 @@ function drawModeSelect() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '13px monospace';
-  ctx.fillText('Left/Right: mode     Up/Down: difficulty     Enter: start', LW / 2, LH - 22);
+  ctx.fillText(byTouch('Left/Right: mode     Up/Down: difficulty     Enter: start', 'Left/Right: mode     Up/Down: difficulty     SELECT: start'), LW / 2, LH - 22);
   if (!sound.ctx && !sound.unavailable) {   // browsers keep sound off until a key is pressed
     ctx.fillStyle = '#888888';
     ctx.font = '11px monospace';
-    ctx.fillText('Press any key to start the music (M mutes)', LW / 2, LH - 6);
+    ctx.fillText(byTouch('Press any key to start the music (M mutes)', ''), LW / 2, LH - 6);
   }
 }
 
@@ -1455,9 +1457,9 @@ function drawStandings(final) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '15px monospace';
-  if (final) ctx.fillText('Press Enter to go back to the start', LW / 2, 380);
-  else if (championship.round + 1 < TRACKS.length) ctx.fillText('Enter: next race - ' + TRACKS[championship.round + 1].name, LW / 2, 366);
-  else ctx.fillText('Enter: see the final result', LW / 2, 366);
+  if (final) ctx.fillText(byTouch('Press Enter to go back to the start', 'Tap to go back to the start'), LW / 2, 380);
+  else if (championship.round + 1 < TRACKS.length) ctx.fillText(byTouch('Enter: next race - ', 'Next race - ') + TRACKS[championship.round + 1].name, LW / 2, 366);
+  else ctx.fillText(byTouch('Enter: see the final result', 'Tap to see the final result'), LW / 2, 366);
   if (!final) {
     ctx.fillStyle = '#888888';
     ctx.font = '12px monospace';
@@ -1538,7 +1540,7 @@ function drawTrackSelect() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '13px monospace';
-  ctx.fillText('Left/Right: choose     Enter: select     ESC: back', LW / 2, LH - 22);
+  ctx.fillText(byTouch('Left/Right: choose     Enter: select     ESC: back', 'Left/Right: choose'), LW / 2, LH - 22);
 }
 
 // Qualifying: the five AI times to beat (shown once the lights go out).
@@ -1594,7 +1596,7 @@ function drawQualiResult() {
   });
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('Press Enter for the race', LW / 2, 336);
+  ctx.fillText(byTouch('Press Enter for the race', 'Tap for the race'), LW / 2, 336);
 }
 
 // Live standings: place, team, and the time gap to the car in front (approximate: distance

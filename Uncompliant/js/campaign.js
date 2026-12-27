@@ -468,7 +468,7 @@ function storyButtons(unlocked) {
   const out = CAMPAIGN.map((e, i) => {
     const open = i < unlocked;
     const state = !open || !e.ready ? 'disabled' : 'normal';
-    const tip = !open ? `Locked. The access phrase from the end of mission ${i} opens it.` : !e.ready ? `${e.title} is written but not built yet.` : `Play ${e.title} (ENTER plays the latest one open)`;
+    const tip = !open ? `Locked. The access phrase from the end of mission ${i} opens it.` : !e.ready ? `${e.title} is written but not built yet.` : `Play ${e.title}${byTouch(' (ENTER plays the latest one open)', '')}`;
     return { id: 'mission:' + e.id, x: 160, y: 96 + i * 66, w: 704, h: 56, label: open ? e.title : '? ? ?', sub: open ? e.place : 'locked', number: i + 1, open, state, tip, action: { type: 'mission', id: e.id } };
   });
   out.push({ id: 'back', x: 16, y: 620, w: 140, h: 44, label: 'BACK', sub: '', state: 'normal', tip: 'Back to the title screen', action: { type: 'back' } });
@@ -489,12 +489,12 @@ function briefingButtons(enc, holder) {
   if (asks) enc.squad.forEach((m, i) => out.push({ id: 'holder:' + m.pilot, x: 230 + i * 140, y: 616, w: 130, h: 52, label: m.pilot, sub: chassisById(m.spec.chassis).name,
     state: holder === m.pilot ? 'selected' : 'normal', tip: `${m.pilot} holds the doors (${i + 1})`, action: { type: 'holder', pilot: m.pilot } }));
   const ready = !asks || enc.squad.some(m => m.pilot === holder);
-  out.push({ id: 'begin', x: 818, y: 616, w: 190, h: 52, label: 'BEGIN', sub: '', state: ready ? 'normal' : 'disabled', tip: ready ? 'Start the mission (ENTER)' : 'First choose who holds the doors', action: { type: 'begin' } });
+  out.push({ id: 'begin', x: 818, y: 616, w: 190, h: 52, label: 'BEGIN', sub: '', state: ready ? 'normal' : 'disabled', tip: ready ? byTouch('Start the mission (ENTER)', 'Start the mission') : 'First choose who holds the doors', action: { type: 'begin' } });
   return out;
 }
 
 function debriefButtons() {
-  return [{ id: 'continue', x: 818, y: 616, w: 190, h: 52, label: 'CONTINUE', sub: '', state: 'normal', tip: 'On to the story screen (ENTER)', action: { type: 'story' } }];
+  return [{ id: 'continue', x: 818, y: 616, w: 190, h: 52, label: 'CONTINUE', sub: '', state: 'normal', tip: byTouch('On to the story screen (ENTER)', 'On to the story screen'), action: { type: 'story' } }];
 }
 
 // How strongly briefing line `index` shows, `ms` after the briefing opened (0 to 1).

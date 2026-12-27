@@ -30,18 +30,27 @@ const CONTROLS = [
   ['U', 'MUSIC'],
 ];
 
+// ...and on a touch screen (touch-setup.js).
+const TOUCH_CONTROLS = [
+  ['LEFT THUMB', 'WALK'],
+  ['RIGHT THUMB', 'SLIDE TO LOOK'],
+  ['FIRE', 'HOLD TO SPIN UP  SLIDE TO AIM'],
+  ['SCAN', 'SCANNER ON / OFF  ONCE FOUND'],
+];
+
 const PAUSE_DIM = 0.65;       // how far the view darkens behind the text
 const PAUSE_KEY_COLUMN = 150; // keys end here (right-aligned); what they do starts a little after
 
 function drawPauseScreen(pixels) {
   tintScreen(pixels, [0, 8, 4], PAUSE_DIM);
   drawTextCentred(pixels, 'PAUSED', 22, HUD_GREEN, 3);
-  CONTROLS.forEach(([keys, action], n) => {
+  const controls = byTouch(CONTROLS, TOUCH_CONTROLS);
+  controls.forEach(([keys, action], n) => {
     const y = 50 + n * 9;
     drawText(pixels, keys, PAUSE_KEY_COLUMN - textWidth(keys, 1), y, HUD_GREEN, 1);
     drawText(pixels, action, PAUSE_KEY_COLUMN + 10, y, [80, 170, 100], 1);
   });
   if (Math.floor(performance.now() / 500) % 2 === 0) { // blinks: animTime is frozen
-    drawTextCentred(pixels, 'PRESS P TO CARRY ON', 50 + CONTROLS.length * 9 + 8, HUD_GREEN, 1);
+    drawTextCentred(pixels, byTouch('PRESS P TO CARRY ON', 'TAP TO CARRY ON'), 50 + controls.length * 9 + 8, HUD_GREEN, 1);
   }
 }

@@ -1347,6 +1347,7 @@ function title() {
   if (OFFICIAL) extraButton("High scores", () => showTable());
   extraButton("Two players, one screen", chooseToy);
   extraButton("How do the lights work?", about);
+  extraButton("Back to the arcade", () => { location.href = "../index.html"; });
   let taps = 0;
   $("card").querySelector("h1").addEventListener("click", () => { if (++taps === 5) pickLevel(); });
 }

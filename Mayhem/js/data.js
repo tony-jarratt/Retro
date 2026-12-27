@@ -1,5 +1,8 @@
 'use strict';
 
+// Words for the screen: the first with keys and a mouse, the second on a touch screen (../touch.js; the tests run without it).
+const byTouch = (keys, touch) => (globalThis.touchUI && globalThis.touchUI.on ? touch : keys);
+
 // ---- board and view ----
 const COLS = 15, ROWS = 10, CELL = 56;
 const VIEW_W = 1024, VIEW_H = 688;

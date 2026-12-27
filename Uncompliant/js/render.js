@@ -105,7 +105,7 @@ function drawMinimap(g, state, view) {
   g.save();
   panel(g, SIDE_PANEL.x, geo.panelY, SIDE_PANEL.w, geo.panelH);
   g.font = FONT_SMALL; g.fillStyle = COLOURS.dim; g.textAlign = 'left'; g.fillText('MAP', SIDE_PANEL.x + 12, geo.panelY + 17);
-  g.font = '9px ' + MONO; g.textAlign = 'right'; g.fillText('DRAG THE MAP OR USE THE WHEEL  M: HIDE', SIDE_PANEL.x + SIDE_PANEL.w - 10, geo.panelY + 17, SIDE_PANEL.w - 50); g.textAlign = 'left';
+  g.font = '9px ' + MONO; g.textAlign = 'right'; g.fillText(byTouch('DRAG THE MAP OR USE THE WHEEL  M: HIDE', 'DRAG THE MAP TO SCROLL'), SIDE_PANEL.x + SIDE_PANEL.w - 10, geo.panelY + 17, SIDE_PANEL.w - 50); g.textAlign = 'left';
   g.drawImage(picture, geo.x, geo.y);
   g.strokeStyle = COLOURS.panelEdge; g.lineWidth = 1; g.strokeRect(geo.x - 0.5, geo.y - 0.5, geo.w + 1, geo.h + 1);
   const o = state.objective;
@@ -953,7 +953,7 @@ function drawStory(g, view) {
   }
   const tip = view.buttons.find(b => b.id === view.hover);
   g.font = FONT_SMALL; g.fillStyle = COLOURS.dim; g.textAlign = 'center';
-  g.fillText(tip ? tip.tip : 'ENTER = play the latest mission    P = type an access phrase    ESC = back', VIEW_W / 2, 586);
+  g.fillText(tip ? tip.tip : byTouch('ENTER = play the latest mission    P = type an access phrase    ESC = back', ''), VIEW_W / 2, 586);
   g.font = FONT; g.fillStyle = view.statusBad ? '#ff7b6b' : '#7ee08a'; g.fillText(view.status || '', VIEW_W / 2, 606);
   g.textAlign = 'left';
 }
@@ -1101,7 +1101,7 @@ function drawBay(g, view) {
 
   g.font = FONT_SMALL; g.fillStyle = COLOURS.dim;
   const fm = bay.focus.mech, fspec = bay.mechs[fm];
-  g.fillText(fspec ? `WEAPON FOR MECH ${fm + 1}, SLOT ${bay.focus.slot + 1}   (click a slot above to choose which slot)` : `Pick a chassis for mech ${fm + 1}, then its weapons`, 16, BAY_PALETTE_Y + 14);
+  g.fillText(fspec ? `WEAPON FOR MECH ${fm + 1}, SLOT ${bay.focus.slot + 1}   (${byTouch('click', 'tap')} a slot above to choose which slot)` : `Pick a chassis for mech ${fm + 1}, then its weapons`, 16, BAY_PALETTE_Y + 14);
 
   let lx = 720; // the key to the weapon badges, at the right of the palette heading
   for (const type of Object.values(WEAPON_TYPES)) {
@@ -1123,7 +1123,7 @@ function drawBay(g, view) {
   else { g.fillStyle = '#ff9a8a'; g.fillText('NO CODE YET: ' + report.problems[0], 26, 629); }
   g.font = FONT; g.fillStyle = view.statusBad ? '#ff7b6b' : COLOURS.warn; g.fillText(view.status || '', 16, 670);
   g.font = FONT_SMALL; g.fillStyle = COLOURS.dim; g.textAlign = 'right';
-  g.fillText('The code is the whole squad: copy it, or LOAD CODE to type or paste one.  ENTER = fight', 1008, 670);
+  g.fillText(byTouch('The code is the whole squad: copy it, or LOAD CODE to type or paste one.  ENTER = fight', 'The code is the whole squad: copy it, or LOAD CODE to type or paste one.'), 1008, 670);
   g.textAlign = 'left';
 }
 

@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Veridian</title>
 <style>
   body {
@@ -24,6 +26,7 @@
     image-rendering: pixelated;
     cursor: crosshair;
   }
+  .touch-on #screen { width: 100%; }
   #debug { position: absolute; left: 8px; top: 8px; display: none; }
   /* The play-test level chooser (index.html?playtest), drawn over the screen
      in the HUD's green phosphor. */
@@ -51,6 +54,7 @@
      file:// URLs, and we want "just open index.html" to work. Classic scripts
      share one global scope, so order matters: each file may only use names
      defined by the files above it (at load time). -->
+<script src="../touch.js"></script>
 <script src="legend.js"></script>
 <!-- The levels, in the order you play them. Each adds itself to LEVELS. -->
 <script src="levels/workshops.js"></script>
@@ -116,5 +120,6 @@
 <script src="lift.js"></script>
 <script src="campaign.js"></script>
 <script src="main.js"></script>
+<script src="touch-setup.js"></script>
 </body>
 </html>

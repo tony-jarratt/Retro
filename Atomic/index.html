@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Atomic Castle (Filmation look)</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -11,11 +13,13 @@
 </head>
 <body>
 <canvas id="screen" width="1024" height="768"></canvas>
+<script src="../touch.js"></script>
 <script src="js/data.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/film-art.js"></script>
 <script src="js/film-move.js"></script>
 <script src="js/film.js"></script>
+<script src="js/touch-setup.js"></script>
 </body>
 </html>

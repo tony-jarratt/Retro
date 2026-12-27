@@ -204,11 +204,11 @@ function bayButtons(bay) {
   }
 
   const scenario = scenarioFor(bay.scenarioId || DEFAULT_SCENARIO_ID, bay.mapSize || 'small', !!bay.features), objective = OBJECTIVES[bay.goal || DEFAULT_OBJECTIVE_ID];
-  add('change', 612, 12, 188, 36, scenario.name + (scenario.size === 'large' ? ' (LARGE)' : ''), 'normal', `The map is ${scenario.name} (${scenario.size}${bay.features ? ', with features' : ''}) and the goal is ${objective.name}. Click to change them`, { type: 'change' }, objective.name + (bay.features ? ' + FEATURES' : '') + (bay.infantry ? ' + INFANTRY' : ''));
+  add('change', 612, 12, 188, 36, scenario.name + (scenario.size === 'large' ? ' (LARGE)' : ''), 'normal', `The map is ${scenario.name} (${scenario.size}${bay.features ? ', with features' : ''}) and the goal is ${objective.name}. ${byTouch('Click', 'Tap')} to change them`, { type: 'change' }, objective.name + (bay.features ? ' + FEATURES' : '') + (bay.infantry ? ' + INFANTRY' : ''));
   SUGGESTED_SQUADS.forEach((q, k) => add(`suggest:${k}`, 100 + k * 134, 52, 128, 28, q.name, 'normal', q.blurb, { type: 'suggest', index: k }));
   const force = enemyForceOf(bay.difficulty, bay.enemyIndex || 0);
   add('enemy', 644, 52, 364, 28, `ENEMY: ${force.name}  ${squadCost(force.mechs)} cr`, 'normal',
-    `${force.name}: ${force.blurb} Click for a different enemy force.`, { type: 'enemy' }, force.mechs.map(m => chassisById(m.chassis).name).join(', '));
+    `${force.name}: ${force.blurb} ${byTouch('Click', 'Tap')} for a different enemy force.`, { type: 'enemy' }, force.mechs.map(m => chassisById(m.chassis).name).join(', '));
 
   // the weapon palette fills the focused slot
   const fm = bay.focus.mech, fspec = bay.mechs[fm];
@@ -225,7 +225,7 @@ function bayButtons(bay) {
   // the code row and the fight button
   add('copy', 624, 606, 70, 36, 'COPY', report.code ? 'normal' : 'disabled', report.code ? 'Copy the squad code to the clipboard' : 'There is no code until the squad is legal: ' + report.problems[0], { type: 'copy' });
   add('paste', 702, 606, 150, 36, 'LOAD CODE', 'normal', 'Type or paste a squad code into a box and load it (Ctrl or Cmd + V in the bay does it too)', { type: 'paste' });
-  add('fight', 862, 600, 146, 48, 'FIGHT', report.problems.length ? 'disabled' : 'normal', report.problems.length ? report.problems[0] : 'Start the battle (ENTER)', { type: 'fight' });
+  add('fight', 862, 600, 146, 48, 'FIGHT', report.problems.length ? 'disabled' : 'normal', report.problems.length ? report.problems[0] : byTouch('Start the battle (ENTER)', 'Start the battle'), { type: 'fight' });
   return out;
 }
 

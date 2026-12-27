@@ -33,6 +33,8 @@ function el(tag, className, text) {
   return node;
 }
 
+const TOUCH = matchMedia('(pointer: coarse)').matches; // an iPhone or iPad: the games show touch buttons (touch.js)
+
 function buildCard(game, number) {
   const card = el('a', 'card');
   card.href = `${game.folder}index.html`; // a folder link would open Finder when the menu is opened from disk
@@ -53,7 +55,7 @@ function buildCard(game, number) {
     head,
     el('h2', 'title', game.title),
     el('p', 'blurb', game.blurb),
-    el('p', 'meta', `${game.players} · ${game.controls}`),
+    el('p', 'meta', `${game.players} · ${TOUCH ? 'TOUCH' : game.controls}`),
     ...(game.inspiredBy ? [el('p', 'credit', `INSPIRED BY ${game.inspiredBy.toUpperCase()}`)] : []),
     el('p', 'play', 'PRESS START'),
   );

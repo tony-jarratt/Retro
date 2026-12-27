@@ -295,10 +295,12 @@ function ambience(world, now) {
 }
 // The first land teaches as it goes: each tip once, the first time it matters, one at a time.
 const TIPS = [
-  { id: 'flatten', when: (w) => w.tick > 40, text: 'FLATTEN THE LAND ROUND YOUR HOUSE: CLICK RAISES, SHIFT-CLICK LOWERS. FLAT LAND GROWS BIGGER HOUSES.' },
+  { id: 'flatten', when: (w) => w.tick > 40, text: 'FLATTEN THE LAND ROUND YOUR HOUSE: CLICK RAISES, SHIFT-CLICK LOWERS. FLAT LAND GROWS BIGGER HOUSES.',
+    touch: 'FLATTEN THE LAND ROUND YOUR HOUSE: PICK RAISE OR LOWER, THEN TAP THE LAND. FLAT LAND GROWS BIGGER HOUSES.' },
   { id: 'clear', when: (w) => w.tick > 30 * 20, text: 'TREES AND BOULDERS BLOCK BUILDING. RAISING LAND BURIES THEM. LOWERING DIGS: BOULDERS AND MINES STAY.' },
   { id: 'reach', when: (w) => w.hover && !cornerInReach(w, PLAYER, w.hover.u, w.hover.v), text: 'YOU CAN ONLY TOUCH LAND NEAR YOUR HOUSES AND STONES. DIMMED LAND IS BEYOND YOUR REACH.' },
-  { id: 'stone', when: (w) => w.tick > 75 * 20 && !w.stones[PLAYER].length && w.tribes[PLAYER].manna >= STONE_COST, text: 'PRESS 5 AND CLICK NEAR YOUR VILLAGE TO RAISE A STONE. YOUR PEOPLE GATHER THERE.' },
+  { id: 'stone', when: (w) => w.tick > 75 * 20 && !w.stones[PLAYER].length && w.tribes[PLAYER].manna >= STONE_COST, text: 'PRESS 5 AND CLICK NEAR YOUR VILLAGE TO RAISE A STONE. YOUR PEOPLE GATHER THERE.',
+    touch: 'PRESS STONE AND TAP NEAR YOUR VILLAGE TO RAISE ONE. YOUR PEOPLE GATHER THERE.' },
   { id: 'path', when: (w) => w.stones[PLAYER].length === 1 && w.walkers.some((x) => x.tribe === PLAYER && x.gathered && x.strength >= PILGRIM_MASS / 2), text: 'RAISE MORE STONES TO LAY A PATH. AT 20 YOUR PEOPLE WALK IT AND RALLY AT ITS END AS AN ARMY.' },
   { id: 'season', when: (w, events) => events.some((e) => e.type === 'season'), text: 'THE SEASONS TURN. SUMMER PARCHES THE LOWLANDS, WINTER SNOWS IN THE HIGH LAND. AUTUMN BRINGS MANNA.' },
   { id: 'bridge', when: (w, events) => events.some((e) => e.type === 'bridge' && e.tribe === RIVAL), text: 'THE DARK GOD IS RAISING LAND TOWARDS YOU. SINK IT, OR MEET IT WITH YOUR PILGRIMS.' },
@@ -309,7 +311,7 @@ function tips(world, now) {
     if (app.tipsShown.has(tip.id) || !tip.when(world, world.events)) continue;
     if (app.tip && now < app.tip.until) return; // one at a time: this one waits its turn
     app.tipsShown.add(tip.id);
-    app.tip = { text: tip.text, until: now + 9000 };
+    app.tip = { text: byTouch(tip.text, tip.touch || tip.text), until: now + 9000 };
     return;
   }
 }

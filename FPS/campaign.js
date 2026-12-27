@@ -292,7 +292,7 @@ function drawCampaignScreen(pixels) {
     drawTextCentred(pixels, 'FIGHT YOUR WAY TO THE TOP', 78, HUD_GREEN, 1);
     PREMISE.forEach((line, n) => drawTextCentred(pixels, line, 104 + n * 10, [200, 210, 200], 1));
     if (Math.floor(performance.now() / 600) % 2 === 0) {
-      drawTextCentred(pixels, titleAwake ? 'PRESS ENTER TO BEGIN' : 'PRESS ANY KEY', 160, HUD_GREEN, 2);
+      drawTextCentred(pixels, titleAwake ? byTouch('PRESS ENTER TO BEGIN', 'TAP TO BEGIN') : byTouch('PRESS ANY KEY', 'TAP THE SCREEN'), 160, HUD_GREEN, 2);
     }
     return;
   }
@@ -313,7 +313,7 @@ function drawCampaignScreen(pixels) {
     let x = Math.floor((SCREEN_W - textWidth(specials.join('   '), 1)) / 2);
     player.found.forEach((t, n) => { drawText(pixels, specials[n], x, 146, AMMO_TYPES[t].coil, 1); x += textWidth(specials[n] + '   ', 1) + 1; });
   }
-  if (Math.floor(performance.now() / 600) % 2 === 0) drawTextCentred(pixels, 'PRESS ENTER', 156, HUD_GREEN, 2);
+  if (Math.floor(performance.now() / 600) % 2 === 0) drawTextCentred(pixels, byTouch('PRESS ENTER', 'TAP TO GO'), 156, HUD_GREEN, 2);
 }
 
 // THE FINALE: dawn over the complex, seen from its roof. A sky fading from
@@ -378,6 +378,6 @@ function drawFinale(pixels) {
     drawTextCentred(pixels, 'THE END', 150, TITLE_GOLD, 2);
   }
   if (finaleTime > ENDING.length * ENDING_LINE_GAP + 2 && Math.floor(performance.now() / 600) % 2 === 0) {
-    drawTextCentred(pixels, 'PRESS ENTER', 182, HUD_GREEN, 1);
+    drawTextCentred(pixels, byTouch('PRESS ENTER', 'TAP TO FINISH'), 182, HUD_GREEN, 1);
   }
 }

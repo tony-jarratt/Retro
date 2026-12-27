@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Retro Arcade">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a1030">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <title>Retro Arcade</title>
 <meta name="description" content="A little arcade of retro-style browser games.">
 <style>
@@ -45,8 +52,9 @@
   }
   .select { margin: 14px 0 0; color: var(--dim); letter-spacing: 0.3em; font-size: clamp(13px, 3.4vw, 17px); }
   .cursor { color: var(--gold); animation: blink 1s steps(2, start) infinite; }
-  .touch-note { display: none; margin: 14px auto 0; max-width: 420px; padding: 8px 12px; border: 2px dashed #5a3a3a; color: #ffb0b0; font-size: 14px; }
-  @media (pointer: coarse) { .touch-note { display: block; } }
+  .touch-note { display: none; margin: 14px auto 0; max-width: 420px; padding: 8px 12px; border: 2px dashed #26336e; color: #9fb0d8; font-size: 14px; }
+  @media (pointer: coarse) { .touch-note { display: block; } .key-note { display: none; } }
+  @media (display-mode: standalone) { .touch-note { display: none; } }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 28px; }
   .card {
@@ -87,14 +95,14 @@
   <header>
     <h1>Retro Arcade</h1>
     <p class="select">SELECT YOUR GAME<span class="cursor">_</span></p>
-    <p class="touch-note">These games need a keyboard, so they will not play on a phone or tablet yet.</p>
+    <p class="touch-note">Best full screen: tap Share, then Add to Home Screen. On an iPhone, turn it sideways to play.</p>
   </header>
   <div class="grid" id="games"></div>
   <noscript>
-    <p>Turn on JavaScript to play. Games: <a href="P1/index.html">P1 Racer</a>, <a href="Elf/index.html">Always Time for a Bow</a>, <a href="Mayhem/index.html">Mayhem Academy</a>, <a href="Atomic/index.html">Atomic Castle</a>, <a href="God/index.html">Old Stones</a>.</p>
+    <p>Turn on JavaScript to play. Games: <a href="Lights/index.html">Fairy Lights War</a>, <a href="P1/index.html">P1 Racer</a>, <a href="Elf/index.html">Always Time for a Bow</a>, <a href="Mayhem/index.html">Mayhem Academy</a>, <a href="Atomic/index.html">Atomic Castle</a>, <a href="God/index.html">Old Stones</a>.</p>
   </noscript>
   <footer>
-    <div>&larr; &rarr; CHOOSE &nbsp;&middot;&nbsp; ENTER PLAY &nbsp;&middot;&nbsp; OR CLICK A GAME</div>
+    <div class="key-note">&larr; &rarr; CHOOSE &nbsp;&middot;&nbsp; ENTER PLAY &nbsp;&middot;&nbsp; OR CLICK A GAME</div>
     <div>PLAIN JAVASCRIPT &nbsp;&middot;&nbsp; NO INSTALL &nbsp;&middot;&nbsp; USE THE BACK BUTTON TO RETURN HERE</div>
   </footer>
 </main>

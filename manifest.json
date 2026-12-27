@@ -1,0 +1,10 @@
+{
+  "name": "Retro Arcade",
+  "short_name": "Retro Arcade",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#04060f",
+  "theme_color": "#0a1030",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -41,7 +41,7 @@ function selectButtons(sel) {
   out.push({ id: 'features', x: 452, y: 12, w: 196, h: 40, label: sel.features ? 'FEATURES: ON' : 'FEATURES: OFF', sub: 'bays, caches, sensor', state: sel.features ? 'selected' : 'normal',
     tip: sel.features ? 'Repair bays, ammo caches and a sensor tower are on the maps. Click to play the bare maps' : 'Click to put a repair bay and an ammo cache on each side and a sensor tower (-1 to hit for whoever holds it) in the middle', action: { type: 'features' } });
   out.push({ id: 'back', x: 16, y: 620, w: 140, h: 44, label: 'BACK', sub: '', state: 'normal', tip: 'Back to the title screen', action: { type: 'back' } });
-  out.push({ id: 'continue', x: 818, y: 616, w: 190, h: 52, label: 'CONTINUE', sub: '', state: 'normal', tip: 'Build your squad for this map and goal (ENTER)', action: { type: 'continue' } });
+  out.push({ id: 'continue', x: 818, y: 616, w: 190, h: 52, label: 'CONTINUE', sub: '', state: 'normal', tip: byTouch('Build your squad for this map and goal (ENTER)', 'Build your squad for this map and goal'), action: { type: 'continue' } });
   return out;
 }
 

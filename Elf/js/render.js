@@ -1,5 +1,8 @@
 'use strict';
 
+// Words for the screen: the first with keys and a mouse, the second on a touch screen (../touch.js; the tests run without it).
+const byTouch = (keys, touch) => (globalThis.touchUI && globalThis.touchUI.on ? touch : keys);
+
 const OY = 48; // height of the HUD bar above the playfield
 const VIEW_W = COLS * T, VIEW_H = ROWS * T + OY;
 const FONT = '"Trebuchet MS", Verdana, sans-serif';
@@ -796,12 +799,12 @@ function drawTitle(G, t) {
   g.save(); g.translate(512, 450); g.scale(2.6, 2.6); g.translate(0, -OY);
   drawElf(fake, t);
   g.restore();
-  text('Arrows / WASD: move and climb     Space: jump     P: pause     M: mute', 512, 520, 17, '#cfe0ff', 'center');
+  text(byTouch('Arrows / WASD: move and climb     Space: jump     P: pause     M: mute', 'Left thumb: move and climb     Right thumb: jump'), 512, 520, 17, '#cfe0ff', 'center');
   text('Collect a present, paper, scissors and ribbon. Wrap them at the bench.', 512, 548, 17, '#cfe0ff', 'center');
   text('Deliver to the tree. Dodge dogs, cats, children and parents!', 512, 574, 17, '#cfe0ff', 'center');
-  if (Math.floor(t / 30) % 2 === 0) text('PRESS ENTER TO START', 512, 632, 26, '#fff', 'center', FONT, true);
+  if (Math.floor(t / 30) % 2 === 0) text(byTouch('PRESS ENTER TO START', 'TAP TO START'), 512, 632, 26, '#fff', 'center', FONT, true);
   if (G.hiScore > 0) text(`HIGH SCORE ${String(G.hiScore).padStart(6, '0')}`, 512, 656, 15, '#f2c94c', 'center');
-  if (!Sound.ctx && !Sound.unsupported) text('Press any key for music', 512, 599, 14, '#9fb0d8', 'center');
+  if (!Sound.ctx && !Sound.unsupported) text(byTouch('Press any key for music', ''), 512, 599, 14, '#9fb0d8', 'center');
 }
 
 function drawIntro(G) {
@@ -834,7 +837,7 @@ function drawEndScreen(G, title, color, subtitle) {
     [title, 44, color, TITLE_FONT],
     [subtitle, 20, '#cfe0ff'],
     [`Final score ${G.score}`, 26, '#fff'],
-    ['Press ENTER to play again', 20, '#f2c94c'],
+    [byTouch('Press ENTER to play again', 'Tap to play again'), 20, '#f2c94c'],
   ]);
 }
 

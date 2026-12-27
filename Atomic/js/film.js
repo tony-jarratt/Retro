@@ -839,8 +839,8 @@ function drawTitle(t) {
   centred("THE PROFESSOR'S ROCKET IS MISSING NINE", 138);
   centred('PARTS. FIND THEM BEFORE THE SAUCERS', 146);
   centred('LAND. ROBOTS, STEAM AND PITS ARE DEADLY.', 154);
-  centred('PRESS SPACE TO START', 169);
-  centred('ARROWS WALK SPACE JUMP Z X TURN P PAUSE', 182);
+  centred(byTouch('PRESS SPACE TO START', 'TAP TO START'), 169);
+  centred(byTouch('ARROWS WALK SPACE JUMP Z X TURN P PAUSE', 'LEFT THUMB WALKS, RIGHT THUMB JUMPS'), 182);
   paint(0, 22, 32, 2, 'green');
   if (app.best) { paint(24, 0, 8, 1, 'green'); text(`BEST ${formatTime(app.best)}`, 194, 1); }
 }
@@ -863,7 +863,7 @@ function drawEnd(game, kind, t) {
     for (const x of [100, 140]) edges([[x, 120], [x + 16, 120], [x + 16, 140], [x, 140]]);
     centred(`PARTS FITTED ${game.delivered.length} OF ${PARTS.length}`, 166);
   }
-  if (app.endTimer > 40 && app.tick % 50 < 32) centred('PRESS SPACE TO PLAY AGAIN', 182);
+  if (app.endTimer > 40 && app.tick % 50 < 32) centred(byTouch('PRESS SPACE TO PLAY AGAIN', 'TAP TO PLAY AGAIN'), 182);
 }
 
 // ---- the game ----
@@ -1069,10 +1069,13 @@ function render() {
       g.fillStyle = '#000'; g.fillRect(40, 60, 176, 64);
       edges([[40, 60], [215, 60], [215, 123], [40, 123]]);
       centred('PAUSED', 66);
-      text('P  CARRY ON', 56, 80);
-      text(`R  RESET THIS ROOM (-${RESET_PENALTY}S)`, 56, 90);
-      text('Q  QUIT TO THE TITLE', 56, 100);
-      text('Z X  TURN THE ROOM', 56, 112);
+      if (byTouch(false, true)) { text('TAP TO CARRY ON', 56, 84); text(`RESET ROOM COSTS ${RESET_PENALTY}S`, 56, 98); }
+      else {
+        text('P  CARRY ON', 56, 80);
+        text(`R  RESET THIS ROOM (-${RESET_PENALTY}S)`, 56, 90);
+        text('Q  QUIT TO THE TITLE', 56, 100);
+        text('Z X  TURN THE ROOM', 56, 112);
+      }
       paint(5, 7, 23, 9, 'white');
     }
   }

@@ -361,11 +361,11 @@ function drawHud(pixels) {
   }
 
   // For the first few seconds, how to find the controls.
-  if (game.state === 'playing' && game.playTime < CONTROLS_HINT_TIME) drawTextCentred(pixels, 'PRESS P FOR CONTROLS', 66, HUD_GREEN, 1);
+  if (game.state === 'playing' && game.playTime < CONTROLS_HINT_TIME) drawTextCentred(pixels, byTouch('PRESS P FOR CONTROLS', 'SLIDE TO LOOK  FIRE TO SHOOT'), 66, HUD_GREEN, 1);
 
   if (game.state === 'dead' && game.endTime > SHUTDOWN_TIME) {
     drawTextCentred(pixels, 'TERMINATED', 70, HUD_WARN, 4);
-    if (game.endTime > SHUTDOWN_TIME + 1) drawTextCentred(pixels, 'PRESS R TO RESTART', 110, HUD_GREEN, 2);
+    if (game.endTime > SHUTDOWN_TIME + 1) drawTextCentred(pixels, byTouch('PRESS R TO RESTART', 'TAP TO RESTART'), 110, HUD_GREEN, 2);
   } else if (game.state === 'clear') {
     drawTextCentred(pixels, 'LEVEL COMPLETE', 60, HUD_GREEN, 4);
     // This attempt's tally (campaign.js); the whole run's waits for the roof.
@@ -377,6 +377,6 @@ function drawHud(pixels) {
     fillRect(pixels, 116, 88, 88, 31, [8, 12, 10]); // a dark panel, so it reads over the room
     tally.forEach((line, n) => drawText(pixels, line, 124, 92 + n * 9, HUD_GREEN, 1));
     // The lift goes up: to the next level, or after the last, to the roof (campaign.js).
-    drawTextCentred(pixels, nextLevel() ? 'PRESS ENTER TO GO UP' : 'PRESS ENTER FOR THE ROOF', 126, HUD_GREEN, 2);
+    drawTextCentred(pixels, byTouch('PRESS ENTER ', 'TAP ') + (nextLevel() ? 'TO GO UP' : 'FOR THE ROOF'), 126, HUD_GREEN, 2);
   }
 }

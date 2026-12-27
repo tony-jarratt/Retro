@@ -425,7 +425,7 @@ function nextMover() {
       return;
     }
     game.mode = 'move-ask';
-    game.status = `${id}: where to?  CLICK a hex, or arrows + ENTER (SPACE = stay put)`;
+    game.status = byTouch(`${id}: where to?  CLICK a hex, or arrows + ENTER (SPACE = stay put)`, `${id}: where to?  TAP a hex, or STAY`);
   } else {
     game.status = `${id} is moving...`;
     pause(mech.infantry ? SQUAD_BEAT_SECONDS : AI_BEAT_SECONDS, () => {
@@ -548,11 +548,12 @@ function lockText(q) {
 
 function questionStatus() {
   const q = plannerQuestion(game.planner);
-  if (q.idle) return `${q.mechId} has no weapon that can fire.  K = SELF-DESTRUCT (hurts everything beside it), SPACE = carry on`;
+  if (q.idle) return `${q.mechId} has no weapon that can fire.  ${byTouch('K = SELF-DESTRUCT (hurts everything beside it), SPACE = carry on', 'SKIP = carry on, or SELF DESTRUCT (hurts everything beside it)')}`;
   const suggestion = q.suggestion.reason === 'locked' ? `${q.cursor}, locked` : q.cursor;
   const who = weaponById(q.weaponId).smoke ? 'any mech (even your own)' : 'an enemy';
   const enter = q.cursor ? `ENTER = ${suggestion}, ` : ''; // smoke has no suggestion when no enemy is in range
-  return `${q.mechId} ${q.name}: which target?  CLICK ${who} (${enter}SPACE = skip, K = self-destruct)`;
+  return byTouch(`${q.mechId} ${q.name}: which target?  CLICK ${who} (${enter}SPACE = skip, K = self-destruct)`,
+    `${q.mechId} ${q.name}: which target?  TAP ${who}${q.cursor ? ` (LOCK = ${suggestion})` : ''}`);
 }
 
 function beginFire() {
@@ -815,7 +816,7 @@ function showResult() {
   game.active = null;
   const enc = game.encounter;
   game.result = {
-    hint: !enc ? 'ENTER = new battle    R = replay this seed    B = edit squad    M = new map or goal'
+    hint: byTouch(false, true) ? '' : !enc ? 'ENTER = new battle    R = replay this seed    B = edit squad    M = new map or goal'
       : state.winner === 'player' ? 'ENTER = debrief    R = replay this seed    ESC = story screen' : 'ENTER = try again    R = replay this seed    ESC = story screen',
     outcome: state.winner === 'player' ? 'VICTORY' : state.winner === 'enemy' ? 'DEFEAT' : 'DRAW',
     lines: [state.reason, `Fought for ${state.round} round${state.round === 1 ? '' : 's'}`, `Your mechs standing: ${count('player')}`, `Enemy mechs standing: ${count('enemy')}`, `Enemy force: ${state.enemyForce}   ${state.first === 'player' ? 'You' : 'The enemy'} moved first   Seed ${game.seed}`],
@@ -1014,7 +1015,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Space' || e.code === 'KeyX' || e.code === 'Escape') { e.preventDefault(); stayOrSkip(); }
     else if (e.code === 'Enter') {
       e.preventDefault();
-      if (!plannerQuestion(p).cursor) { game.status = plannerQuestion(p).idle ? questionStatus() : 'No enemy in range to aim at.  Click a mech, or SPACE = skip'; return; }
+      if (!plannerQuestion(p).cursor) { game.status = plannerQuestion(p).idle ? questionStatus() : byTouch('No enemy in range to aim at.  Click a mech, or SPACE = skip', 'No enemy in range to aim at.  SKIP to carry on'); return; }
       plannerAccept(p); afterFireAnswer();
     }
     else if (e.code === 'KeyK') { e.preventDefault(); selfDestruct(); }
@@ -1038,6 +1039,17 @@ const HELP = {
   storyBusy: ['Hold F to speed up.   N = start the mission again'],
   result: ['ENTER = new battle.   R = replay this seed.   B = edit your squad in the mech bay.   M = choose another map or goal.'],
 };
+
+const TOUCH_HELP = {
+  'move-ask': ['Tap a hex to move the highlighted mech there; it moves at once.  Blue outline = walk range, orange outline = run range.', 'Hold a finger on a hex to look without moving.  Drag to scroll a big map.'],
+  'fire-ask': ['Tap an enemy to lock the highlighted weapon on it.  When the last weapon is answered, both sides fire at once.', 'Hold a finger on an enemy to see the odds first.'],
+  busy: ['Hold FAST to speed up.'],
+  result: [''],
+};
+function helpLines() {
+  if (byTouch(false, true)) return TOUCH_HELP[game.mode] || TOUCH_HELP.busy;
+  return game.encounter && game.mode === 'result' ? [game.result.hint] : HELP[game.mode] || (game.encounter ? HELP.storyBusy : HELP.busy);
+}
 
 function busy() { return game.mode === 'moving' || game.mode === 'firing' || game.mode === 'pause'; }
 
@@ -1193,7 +1205,7 @@ function frame(t) {
     const view = {
       state: w, clock: game.clock, seed: game.seed,
       camera: { zoom: game.camera.zoom, fx: game.camera.fx, fy: game.camera.fy, sx: rand(-FX.shake, FX.shake), sy: rand(-FX.shake, FX.shake) },
-      banner: bannerFor(), status: named(game.status), help: game.encounter && game.mode === 'result' ? [game.result.hint] : HELP[game.mode] || (game.encounter ? HELP.storyBusy : HELP.busy), log: game.log, logHeader: game.logHeader, result: game.result,
+      banner: bannerFor(), status: named(game.status), help: helpLines(), log: game.log, logHeader: game.logHeader, result: game.result,
       minimap: game.showMini, active: game.active, reach: null, hover: game.hover, hoverMech: null, finder: null, heatGhost: null, aim: [], weapon: null,
       pose: game.anim ? animPose : null, flash: game.flash,
       volley: game.volley ? { local: game.volley.local, projectiles: game.volley.projectiles } : null,

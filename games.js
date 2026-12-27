@@ -10,11 +10,23 @@
 //   tag      the genre label on the card (a word or two, shown in capitals)
 //   blurb    one or two sentences
 //   players  who can play, e.g. '1 PLAYER' or '1-4 PLAYERS'
-//   controls what you press, shown on the card
+//   controls what you press, shown on the card (a touch screen shows TOUCH instead)
 //   accent   the card's highlight colour, as #rrggbb
 //   thumb    screenshot path, about 600 pixels wide
 //   inspiredBy (optional) the game that inspired it, with its year so it can be looked up, shown as a credit
 const GAMES = [
+  {
+    id: 'lights',
+    title: 'Fairy Lights War',
+    folder: 'Lights/',
+    tag: 'Strategy',
+    blurb: 'One-minute battles fought with fairy lights that live and die by the rules of Life. Send marching elves, drop a new toy every level and out-glow your rival.',
+    players: '1-2 PLAYERS',
+    controls: 'MOUSE OR TOUCH',
+    accent: '#ffc247',
+    thumb: 'thumbs/lights.jpg',
+    inspiredBy: "Conway's Game of Life (1970)",
+  },
   {
     id: 'elf',
     title: 'Always Time for a Bow',

@@ -80,7 +80,7 @@ function drawTrophyScreen() {
   ctx.fillText(m.name + ' TROPHY', LW / 2, 332);
   if (t > 1.5 && Math.floor(t * 2) % 2 === 0) {   // blinks, after the fanfare
     ctx.font = '15px monospace';
-    ctx.fillText('Press Enter to see the final table', LW / 2, 390);
+    ctx.fillText(byTouch('Press Enter to see the final table', 'Tap to see the final table'), LW / 2, 390);
   }
 }
 

@@ -1,3 +1,6 @@
+// Words for the screen: the first with keys and a mouse, the second on a touch screen (../touch.js; the tests run without it).
+const byTouch = (keys, touch) => (globalThis.touchUI && globalThis.touchUI.on ? touch : keys);
+
 // THE CELL LEGEND, shared by every level, and the list of levels.
 //
 // A level's map is drawn as rows of characters, one per cell, because a grid
