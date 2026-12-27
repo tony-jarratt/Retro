@@ -10,7 +10,7 @@ touchUI.setup({
   picture: screenCanvas,
   ratio: SCREEN_W / SCREEN_H,
   audio: () => (paused || audio.ctx === 'unavailable' ? null : audio.ctx), // pausing silences the sound on purpose
-  look: (dx) => { if (game.state === 'playing' && !paused) mouseTurn += dx * TOUCH_LOOK; },
+  look: (dx) => { if (game.state === 'playing' && !paused) mouseTurn += assistedLook(dx * TOUCH_LOOK); /* targeting.js */ },
   tap: () => (game.state === 'dead' ? 'KeyR' : game.state !== 'playing' ? 'Enter' : paused ? 'KeyP' : null),
   set: () => (game.state !== 'playing' ? 'menu' : paused ? 'paused' : 'play'),
   sets: {

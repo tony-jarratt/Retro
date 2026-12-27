@@ -307,7 +307,10 @@ function drawHud(pixels) {
   if (game.state === 'title' || game.state === 'briefing') { drawCampaignScreen(pixels); return; } // campaign.js
   if (game.state !== 'dead' && !paused) {
     drawGun(pixels);
-    if (game.state !== 'clear') drawCrosshair(pixels); // it'd sit on the tally
+    if (game.state !== 'clear') { // it'd sit on the tally
+      drawCrosshair(pixels);
+      drawTargetBrackets(pixels); // targeting.js
+    }
   }
 
   // Red damage flash, fading out over PLAYER_HURT_FLASH seconds.
