@@ -14,6 +14,10 @@
 //   sets      { name: { left: [control...], right: [control...] } }. Left and right are the strips beside the picture when
 //             the screen is sideways, and the two halves below it when it is upright. A strip fills from the bottom up,
 //             except controls with top: true, which go at its top.
+//   menu      (optional) the items on the MENU button's list, as buttons below. A `stay: true` item leaves the list open (a sound
+//             switch); any other closes it. RESUME and BACK TO THE ARCADE are always there.
+//   pause     (optional) { can, is, key }: can the game be paused now, is it paused, and the key that does both. The game is
+//             paused while the menu is open. An item with keepPaused: true leaves it paused.
 //   audio     (optional) a function giving the game's AudioContext, or null if it should be left alone
 //   and one of these, for a finger on the picture:
 //   tap       a function giving the key to press for a tap (its e.code), or null for none
@@ -39,6 +43,7 @@ window.touchUI = (() => {
   const ui = { on: params.has('touch') || matchMedia('(pointer: coarse)').matches, setup };
   let config = null, currentSet = null, controls = [];
   let left = null, right = null;
+  let menuBox = null, menuItems = []; // the open menu, or null
 
   // The key a real keyboard would report alongside each e.code. Some games read one, some the other.
   function keyName(code) {
@@ -76,6 +81,13 @@ window.touchUI = (() => {
     .touch-btn.down { background: #e8efff; color: #101a3c; }
     .touch-btn.sure { background: #e8504f; border-color: #ffd0d0; color: #fff; }
     .touch-btn.hidden { display: none; }
+    .touch-menu { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(2, 4, 14, 0.78); align-items: center; justify-content: center;
+      touch-action: none; font: bold 15px "Courier New", Courier, monospace; }
+    html.touch-on .touch-menu { display: flex; }
+    .touch-menu > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(86vw, 440px); padding: 16px; box-sizing: border-box;
+      background: #0a1030; border: 3px solid #6f83c4; border-radius: 14px; }
+    .touch-menu .touch-btn { height: 52px; }
+    .touch-menu .touch-btn:first-child, .touch-menu .touch-btn:last-child { grid-column: 1 / -1; }
     .touch-pad { position: relative; width: 124px; height: 124px; border-radius: 50%; flex: none; }
     .touch-pad.rocker { height: 92px; border-radius: 24px; }
     .touch-pad i { position: absolute; width: 0; height: 0; border: 11px solid transparent; }
@@ -183,14 +195,34 @@ window.touchUI = (() => {
     return { release, refresh() {} };
   }
 
-  const EXIT = { label: 'ARCADE', size: 'small', top: true, sure: true, act: () => { location.href = '../index.html'; } };
+  // ---- the menu ----
+  const MENU = { label: 'MENU', size: 'small', top: true, act: openMenu };
+  const ARCADE = { label: 'BACK TO THE ARCADE', sure: true, stay: true, act: () => { location.href = '../index.html'; } };
+
+  function openMenu() {
+    if (menuBox) return;
+    releaseAll();
+    const p = config.pause;
+    if (p && p.can() && !p.is()) pressKey(p.key);
+    menuBox = el('touch-menu', document.body);
+    const list = el('', menuBox);
+    for (const c of [{ label: 'RESUME', act: () => {} }, ...(config.menu || []), ARCADE]) {
+      const act = () => { if (c.act) c.act(); else pressKey(c.key); if (!c.stay) closeMenu(!c.keepPaused); };
+      menuItems.push(makeButton({ label: c.label, show: c.show, sure: c.sure, act }, list));
+    }
+  }
+  function closeMenu(resume) {
+    menuBox.remove();
+    menuBox = null; menuItems = [];
+    if (resume && config.pause && config.pause.is()) pressKey(config.pause.key);
+  }
 
   function buildSet(name) {
     for (const c of controls) c.release();
     controls = [];
     const set = config.sets[name];
     if (!set) throw new Error(`touch-setup.js: there is no button set called "${name}"`);
-    for (const [side, list] of [[left, [EXIT, ...set.left]], [right, set.right]]) {
+    for (const [side, list] of [[left, [MENU, ...set.left]], [right, set.right]]) {
       side.replaceChildren();
       const top = el('', side), bottom = el('', side);
       for (const c of list) controls.push((c.pad ? makePad : makeButton)(c, c.top ? top : bottom));
@@ -203,10 +235,13 @@ window.touchUI = (() => {
   //   press     'start': the button goes down as the finger lands (after `delay` ms, so a second finger can make it a pan).
   //             'lift': it goes down and up as the finger lifts, so you can slide about and look before choosing.
   //   delay     (optional) for press 'start'
+  //   dragPans  (optional) true if a finger that moves before the button goes down scrolls the view: so a drag scrolls, a tap
+  //             clicks, and holding still (for `delay`) holds the button down
   //   peek      (optional) () => bool: true if holding a finger still for a while means looking, so lifting it chooses nothing
   //   afterPeek (optional) called when that happens
-  //   tool      (optional) (x, y) => 'left' | 'right' | 'pan': what a finger landing here does. x and y are page positions.
+  //   tool      (optional) (x, y) => 'left' | 'right': which button a finger landing here presses. x and y are page positions.
   //   pan       (optional) true if two fingers scroll the view (sent as mouse wheel movement)
+  //   panScale  (optional) () => [x, y]: wheel movement to send for each pixel, so the view keeps up with the finger
   // }
   function fingerIsMouse(node, m) {
     let id = null, start = null, last = null, isDown = false, timer = null, panFrom = null, moved = false, tool = 'left';
@@ -215,7 +250,8 @@ window.touchUI = (() => {
     const lift = () => { if (isDown) { isDown = false; send('mouseup', last, tool === 'right' ? 2 : 0); } };
     const middle = (touches) => { const [a, b] = touches; return b ? { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 } : { x: a.clientX, y: a.clientY }; };
     const panTo = (at) => {
-      node.dispatchEvent(new WheelEvent('wheel', { deltaX: panFrom.x - at.x, deltaY: panFrom.y - at.y, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+      const [sx, sy] = m.panScale ? m.panScale() : [1, 1];
+      node.dispatchEvent(new WheelEvent('wheel', { deltaX: (panFrom.x - at.x) * sx, deltaY: (panFrom.y - at.y) * sy, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
       panFrom = at;
     };
     node.addEventListener('touchstart', (e) => {
@@ -231,7 +267,6 @@ window.touchUI = (() => {
       start = last = { x: t.clientX, y: t.clientY, time: performance.now() };
       tool = m.tool ? m.tool(t.clientX, t.clientY) : 'left';
       send('mousemove', last);
-      if (tool === 'pan') { panFrom = last; return; }
       if (m.press !== 'start') return;
       if (m.delay) timer = setTimeout(press, m.delay); else press();
     }, { passive: false });
@@ -242,6 +277,12 @@ window.touchUI = (() => {
       if (!t) return;
       last = { x: t.clientX, y: t.clientY };
       if (Math.hypot(last.x - start.x, last.y - start.y) > TAP_SLOP) moved = true;
+      if (moved && m.dragPans && !isDown) { // it moved before the button went down: this is a pan
+        clearTimeout(timer); timer = null; id = null;
+        panFrom = start;
+        panTo(last);
+        return;
+      }
       if (moved || m.press === 'lift') send('mousemove', last); // a wobble while tapping is not a drag
     }, { passive: false });
     const end = (cancelled) => (e) => {
@@ -310,7 +351,7 @@ window.touchUI = (() => {
     if (!ui.on) return;
     const name = config.set();
     if (name !== currentSet) buildSet(name);
-    for (const c of controls) c.refresh();
+    for (const c of [...controls, ...menuItems]) c.refresh();
   }
 
   function setup(options) {

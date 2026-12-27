@@ -3,7 +3,6 @@
 // slide off it, so you can shoot and track at once.
 
 const TOUCH_LOOK = 3.5; // a finger moves less than a mouse, so each pixel of it counts for more
-const TOUCH_SOUND = { label: () => (audio.muted ? 'SOUND OFF' : 'SOUND ON'), key: 'KeyN', size: 'small', top: true };
 
 touchUI.setup({
   stage: document.getElementById('wrap'),
@@ -12,13 +11,18 @@ touchUI.setup({
   audio: () => (paused || audio.ctx === 'unavailable' ? null : audio.ctx), // pausing silences the sound on purpose
   look: (dx) => { if (game.state === 'playing' && !paused) mouseTurn += assistedLook(dx * TOUCH_LOOK); /* targeting.js */ },
   tap: () => (game.state === 'dead' ? 'KeyR' : game.state !== 'playing' ? 'Enter' : paused ? 'KeyP' : null),
+  pause: { can: () => game.state === 'playing', is: () => paused, key: 'KeyP' },
+  menu: [
+    { label: () => (audio.muted ? 'SOUND: OFF' : 'SOUND: ON'), key: 'KeyN', stay: true },
+    { label: () => (music.on ? 'MUSIC: ON' : 'MUSIC: OFF'), key: 'KeyU', stay: true },
+    { label: 'CONTROLS', act: () => {}, keepPaused: true, show: () => paused }, // the pause screen shows them (pause.js)
+  ],
   set: () => (game.state !== 'playing' ? 'menu' : paused ? 'paused' : 'play'),
   sets: {
-    menu: { left: [], right: [TOUCH_SOUND] },
+    menu: { left: [], right: [] },
     play: {
       left: [{ pad: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }, diagonals: true }],
       right: [
-        { label: 'PAUSE', key: 'KeyP', size: 'small', top: true },
         { label: 'SCAN', key: 'KeyX', size: 'small', top: true, show: () => player.scanner, lit: () => player.scanning },
         // the special rounds you've found (ammo.js)
         ...AMMO_ORDER.map((type) => ({ label: { standard: 'STD', incendiary: 'BURN', piercing: 'PIERCE' }[type], key: 'Digit' + AMMO_TYPES[type].key, size: 'small',
@@ -26,9 +30,6 @@ touchUI.setup({
         { label: 'FIRE', key: 'ArrowUp', size: 'big', slide: true },
       ],
     },
-    paused: {
-      left: [],
-      right: [TOUCH_SOUND, { label: 'MUSIC', key: 'KeyU', size: 'small', top: true }, { label: 'CARRY ON', key: 'KeyP', size: 'big' }],
-    },
+    paused: { left: [], right: [{ label: 'CARRY ON', key: 'KeyP', size: 'big' }] },
   },
 });

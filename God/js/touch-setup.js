@@ -1,39 +1,62 @@
 'use strict';
 
-// The touch buttons for iPhone and iPad (see ../touch.js). There is no right click, so the player picks what a finger on
-// the land does: raise it, lower it, or look (drag the view about and inspect things). Two fingers always drag the view.
-let touchTool = 'raise';
-const touchToolButton = (tool, label) => ({ label, size: 'small', act: () => { touchTool = tool; app.world.armed = null; }, lit: () => touchTool === tool && !app.world.armed });
+// The touch buttons for iPhone and iPad (see ../touch.js). One finger does it all on the land: drag to move the view, tap to
+// shape the land, hold still to keep shaping it. There is no right click, so one big switch says whether a tap raises or lowers.
+let touchLower = false;
 
 // On the map book, the powers and the menus a finger is always a plain click; so it is with a power ready to cast.
+// (Called as each finger lands, so it also forgets any part of a tile left over from the last drag.)
 function touchToolAt(x, y) {
+  app.wheel = [0, 0];
   const p = toLowRes({ clientX: x, clientY: y });
   const onPower = powerSlots().some((s) => p[0] >= s.x - 2 && p[0] <= s.x + s.w + 2 && p[1] >= s.y - 2 && p[1] <= s.y + s.h + 2);
-  if (app.mode !== 'play' || app.help || app.world.armed || onPower || bookTile(...p)) return 'left';
-  return { raise: 'left', lower: 'right', look: 'pan' }[touchTool];
+  return touchLower && app.mode === 'play' && !app.help && !app.world.armed && !onPower && !bookTile(...p) ? 'right' : 'left';
+}
+// A tile moves by when the wheel has turned WHEEL_STEP, and is 2 HX by 2 HY low-res pixels: so the land keeps up with the finger.
+function touchPanScale() {
+  const size = canvas.getBoundingClientRect().width / LW;
+  return [WHEEL_STEP / (2 * HX * size), WHEEL_STEP / (2 * HY * size)];
 }
 
-const TOUCH_HELP = { label: 'HELP', key: 'KeyH', size: 'small', top: true, lit: () => app.help };
+// THE POWERS fold away behind one button, which opens a list of those earned so far. With a power ready it puts it away
+// again; and with only one earned (the first land) it is simply that power's button.
+let touchPowersOpen = false;
+const touchEarned = () => POWERS.filter((p) => app.world.powers.has(p.id));
+function touchPowersLabel() {
+  if (app.world.armed) return `CANCEL ${POWER[app.world.armed].name}`;
+  if (touchEarned().length === 1) return touchEarned()[0].name;
+  return touchPowersOpen ? 'CLOSE' : 'POWERS';
+}
+function touchPowersTap() {
+  if (app.world.armed) app.world.armed = null;
+  else if (touchEarned().length === 1) arm(touchEarned()[0].id);
+  else touchPowersOpen = !touchPowersOpen;
+}
+
 touchUI.setup({
   stage: canvas,
   ratio: 1024 / 688,
   audio: () => Sound.ctx,
-  mouse: { press: 'start', delay: 90, pan: true, tool: touchToolAt },
+  mouse: { press: 'start', delay: 320, dragPans: true, pan: true, panScale: touchPanScale, tool: touchToolAt },
+  pause: { can: () => app.mode === 'play' && !app.world.over && !app.help, is: () => app.mode === 'play' && app.paused, key: 'KeyP' },
+  menu: [
+    { label: () => (app.music ? 'MUSIC: ON' : 'MUSIC: OFF'), stay: true, act: () => { app.music = !app.music; } },
+    { label: 'HELP', act: () => { app.help = true; } },
+    { label: 'START AGAIN', sure: true, show: () => app.mode === 'play', act: () => startLand(app.land) },
+    { label: 'QUIT TO TITLE', sure: true, show: () => app.mode === 'play', act: () => { app.paused = false; showTitle(); } },
+  ],
   set: () => (app.mode === 'title' ? 'title' : app.world.over ? 'over' : 'play'),
   sets: {
     title: {
       left: [],
-      right: [TOUCH_HELP, ...LANDS.map((_, i) => ({ label: `LAND ${i + 1}`, size: 'small', key: `Digit${i + 1}`, show: () => app.reached > 0 && i <= app.reached, lit: () => app.land === i }))],
+      right: LANDS.map((_, i) => ({ label: `LAND ${i + 1}`, size: 'small', key: `Digit${i + 1}`, show: () => app.reached > 0 && i <= app.reached, lit: () => app.land === i })),
     },
     play: {
-      left: [
-        touchToolButton('raise', 'RAISE'), touchToolButton('lower', 'LOWER'), touchToolButton('look', 'LOOK'),
-        { pad: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' } },
-      ],
+      left: [{ label: () => (touchLower ? '\u25BC LOWER' : '\u25B2 RAISE'), size: 'big', act: () => { touchLower = !touchLower; }, lit: () => touchLower }],
       right: [
-        TOUCH_HELP, { label: 'PAUSE', key: 'KeyP', size: 'small', top: true, lit: () => app.paused },
-        { label: 'MUSIC', key: 'KeyM', size: 'small', top: true, lit: () => app.music },
-        ...POWERS.map((p) => ({ label: p.name, key: `Digit${p.key}`, size: 'small', show: () => app.world.powers.has(p.id), lit: () => app.world.armed === p.id })),
+        ...POWERS.map((p) => ({ label: p.cost ? `${p.name} ${p.cost}` : p.name, size: 'small', act: () => { touchPowersOpen = false; arm(p.id); },
+          show: () => touchPowersOpen && app.world.powers.has(p.id) && touchEarned().length > 1 })),
+        { label: touchPowersLabel, size: 'big', act: touchPowersTap, lit: () => !!app.world.armed },
       ],
     },
     over: {

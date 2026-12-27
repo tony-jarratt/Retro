@@ -296,7 +296,7 @@ function ambience(world, now) {
 // The first land teaches as it goes: each tip once, the first time it matters, one at a time.
 const TIPS = [
   { id: 'flatten', when: (w) => w.tick > 40, text: 'FLATTEN THE LAND ROUND YOUR HOUSE: CLICK RAISES, SHIFT-CLICK LOWERS. FLAT LAND GROWS BIGGER HOUSES.',
-    touch: 'FLATTEN THE LAND ROUND YOUR HOUSE: PICK RAISE OR LOWER, THEN TAP THE LAND. FLAT LAND GROWS BIGGER HOUSES.' },
+    touch: 'FLATTEN THE LAND ROUND YOUR HOUSE: TAP RAISES IT, AND THE BIG BUTTON SWAPS TO LOWER. FLAT LAND GROWS BIGGER HOUSES.' },
   { id: 'clear', when: (w) => w.tick > 30 * 20, text: 'TREES AND BOULDERS BLOCK BUILDING. RAISING LAND BURIES THEM. LOWERING DIGS: BOULDERS AND MINES STAY.' },
   { id: 'reach', when: (w) => w.hover && !cornerInReach(w, PLAYER, w.hover.u, w.hover.v), text: 'YOU CAN ONLY TOUCH LAND NEAR YOUR HOUSES AND STONES. DIMMED LAND IS BEYOND YOUR REACH.' },
   { id: 'stone', when: (w) => w.tick > 75 * 20 && !w.stones[PLAYER].length && w.tribes[PLAYER].manna >= STONE_COST, text: 'PRESS 5 AND CLICK NEAR YOUR VILLAGE TO RAISE A STONE. YOUR PEOPLE GATHER THERE.',

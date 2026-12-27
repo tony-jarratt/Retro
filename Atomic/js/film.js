@@ -1069,7 +1069,7 @@ function render() {
       g.fillStyle = '#000'; g.fillRect(40, 60, 176, 64);
       edges([[40, 60], [215, 60], [215, 123], [40, 123]]);
       centred('PAUSED', 66);
-      if (byTouch(false, true)) { text('TAP TO CARRY ON', 56, 84); text(`RESET ROOM COSTS ${RESET_PENALTY}S`, 56, 98); }
+      if (byTouch(false, true)) centred('TAP TO CARRY ON', 90);
       else {
         text('P  CARRY ON', 56, 80);
         text(`R  RESET THIS ROOM (-${RESET_PENALTY}S)`, 56, 90);

@@ -4,23 +4,25 @@
 // scroll a big map, or hold still to look at a hex or a target without choosing it.
 const touchAsking = () => game.mode === 'move-ask' || game.mode === 'fire-ask';
 const touchFiring = () => game.mode === 'fire-ask';
+const touchBattle = () => game.mode !== 'intro' && game.mode !== 'bay' && game.mode !== 'result' && !inMenu();
 touchUI.setup({
   stage: canvas,
   ratio: 1024 / 688,
   mouse: { press: 'start', peek: touchAsking, afterPeek: () => { game.suppressClick = false; } },
+  menu: [
+    { label: () => (game.encounter ? 'START AGAIN' : 'NEW BATTLE'), key: 'KeyN', sure: true, show: touchBattle },
+    { label: 'MECH BAY', key: 'KeyB', sure: true, show: () => touchBattle() && !game.encounter },
+    { label: () => (game.showMini ? 'SMALL MAP: ON' : 'SMALL MAP: OFF'), key: 'KeyM', stay: true, show: () => touchBattle() && scrollable() },
+  ],
   set: () => (game.mode === 'intro' || game.mode === 'bay' || inMenu() ? 'menu' : game.mode === 'result' ? 'result' : 'play'),
   sets: {
     menu: { left: [{ label: 'BACK', key: 'Escape', size: 'small', top: true, show: () => ['select', 'story', 'briefing'].includes(game.mode) }], right: [] },
     play: {
       left: [
-        { label: 'NEW BATTLE', key: 'KeyN', size: 'small', top: true, sure: true, show: () => !game.encounter },
-        { label: 'START AGAIN', key: 'KeyN', size: 'small', top: true, sure: true, show: () => !!game.encounter },
-        { label: 'MECH BAY', key: 'KeyB', size: 'small', top: true, sure: true, show: () => !game.encounter },
         { label: 'SELF DESTRUCT', key: 'KeyK', size: 'small', sure: true, show: touchFiring },
         { label: 'FAST', key: 'KeyF', show: () => !touchAsking() },
       ],
       right: [
-        { label: 'MAP', key: 'KeyM', size: 'small', top: true, show: scrollable, lit: () => game.showMini },
         { label: 'UNDO', key: 'Backspace', show: touchFiring },
         { label: 'NEXT TARGET', key: 'Tab', show: touchFiring },
         { label: 'LOCK', key: 'Enter', show: () => touchFiring() && !!plannerQuestion(game.planner).cursor },

@@ -1314,7 +1314,7 @@ function drawControlsPanel(cx, cy) {
   const rows = [
     [['STEER', byTouch('Left / Right  or  A / D', 'Left thumb')], ['PIT TYRES', byTouch('1 / 2 / 3  soft/hard/wet', 'SOFT / HARD / WET')]],
     [['GAS', byTouch('Up  or  W', 'Right thumb')], ['PIT STOP', 'stop on the teal line']],
-    [['BRAKE', byTouch('Down  or  S', 'Right thumb')], ['SOUND', byTouch('M  (on / off)', 'top right')]],
+    [['BRAKE', byTouch('Down  or  S', 'Right thumb')], ['SOUND', byTouch('M  (on / off)', 'in the MENU')]],
   ];
   ctx.font = '12px monospace';
   rows.forEach((pair, r) => pair.forEach(([label, text], c) => {
